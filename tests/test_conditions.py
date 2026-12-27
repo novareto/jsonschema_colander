@@ -2,6 +2,8 @@
 """
 import colander
 import pytest
+import subprocess
+import sys
 from jsonschema_colander.types import Object
 
 
@@ -197,3 +199,19 @@ def test_rules_ignored_by_subclass():
         "type": "object", "properties": {"status": STRING}, **MARRIED
     }, name='')()
     assert schema.typ.conditions is None
+
+
+def test_jsonschema_is_only_loaded_when_needed():
+    """It is slow to load. A new process is needed to observe the imports."""
+    script = """
+import sys
+from jsonschema_colander.types import Object
+
+form = {"type": "object", "properties": {"a": {"type": "string"}}}
+Object.from_json(form, name="")()
+assert "jsonschema" not in sys.modules
+
+Object.from_json({**form, "allOf": [{"required": ["a"]}]}, name="")()
+assert "jsonschema" in sys.modules
+"""
+    subprocess.run([sys.executable, "-c", script], check=True)

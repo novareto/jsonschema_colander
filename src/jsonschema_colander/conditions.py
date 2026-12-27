@@ -19,7 +19,6 @@ quite a JSON document, so the rules are first adapted by `prepare`:
 """
 import colander
 import datetime
-from jsonschema import Draft202012Validator
 
 
 KEYWORDS = frozenset((
@@ -217,6 +216,10 @@ class Conditions:
     """
 
     def __init__(self, rules, definitions=None):
+        # Imported here because it is slow to load, and most of the memory
+        # used by this package: forms without rules do not need it.
+        from jsonschema import Draft202012Validator
+
         self.validator = Draft202012Validator({
             **prepare(rules),
             # The rules may contain references.

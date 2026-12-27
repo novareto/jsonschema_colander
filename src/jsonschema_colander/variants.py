@@ -21,6 +21,10 @@ def unwrap_nullable(definition: t.Mapping) -> t.Tuple[t.Mapping, bool]:
         {type: [string, null]}            ->  {type: string}, True
         {anyOf: [{type: string}, NULL]}   ->  {type: string}, True
     """
+    if 'anyOf' not in definition and 'oneOf' not in definition \
+            and not isinstance(definition.get('type'), list):
+        return definition, False  # by far the most common case
+
     nullable = False
 
     types = definition.get('type')

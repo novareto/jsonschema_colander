@@ -140,6 +140,11 @@ class JSONField(abc.ABC):
         Keywords next to the `$ref`, such as a title, win over the ones of
         the referenced definition.
         """
+        self.expanding = ()
+        definition, nullable = unwrap_nullable(definition)
+        if '$ref' not in definition:
+            return definition, nullable  # by far the most common case
+
         # A definition that is already being expanded higher in the tree
         # contains itself: the form would be infinite.
         followed = []
@@ -150,7 +155,6 @@ class JSONField(abc.ABC):
             ancestor = ancestor.parent
 
         definitions = self.get_definitions(self)
-        definition, nullable = unwrap_nullable(definition)
         while ref := definition.get('$ref'):
             if ref in above or ref in followed:
                 raise NotImplementedError(f'Recursive reference: {ref}.')
