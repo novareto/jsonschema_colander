@@ -118,3 +118,19 @@ def test_files_array():
 
     schema = field()
     schema.deserialize([])
+
+
+@pytest.mark.parametrize('type_,choices,valid,invalid', [
+    ('string', ['foo', 'bar'], ['foo'], ['foo', 'baz']),
+    ('integer', [1, 2], ['1', '2'], ['1', '9']),
+])
+def test_array_of_enum(type_, choices, valid, invalid):
+    schema = Array.from_json({
+        "type": "array",
+        "items": {"type": type_, "enum": choices}
+    }, name='test', required=True)()
+
+    assert schema.deserialize(valid) == valid
+    assert schema.deserialize([]) == []
+    with pytest.raises(colander.Invalid):
+        schema.deserialize(invalid)

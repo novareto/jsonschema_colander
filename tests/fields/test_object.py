@@ -110,3 +110,55 @@ def test_ref_object():
     assert devices.label == 'Devices'
     assert devices.name == 'devices'
     assert not devices.required
+
+
+DEPENDENT = {
+    "type": "object",
+    "properties": {
+        "card": {"type": "string"},
+        "address": {"type": "string"},
+        "phone": {"type": "string"},
+    },
+    "dependentRequired": {"card": ["address", "phone"]},
+}
+
+
+def test_dependent_required():
+    schema = Object.from_json(DEPENDENT, name='')()
+
+    full = {"card": "1", "address": "A", "phone": "2"}
+    assert schema.deserialize(full) == full
+    assert schema.deserialize({"address": "A"}) == {"address": "A"}
+    # an empty input does not trigger the rule
+    assert schema.deserialize({"card": ""}) == {}
+
+    with pytest.raises(colander.Invalid) as exc:
+        schema.deserialize({"card": "1", "address": ""})
+    assert exc.value.asdict() == {
+        "address": "Required", "phone": "Required"}
+
+
+def test_dependent_required_nested():
+    schema = Object.from_json({
+        "type": "object",
+        "properties": {"payment": DEPENDENT}
+    }, name='')()
+    with pytest.raises(colander.Invalid) as exc:
+        schema.deserialize({"payment": {"card": "1", "phone": "2"}})
+    assert exc.value.asdict() == {"payment.address": "Required"}
+
+
+def test_dependent_required_excluded_field():
+    schema = Object.from_json(
+        DEPENDENT, name='', config={"": {"exclude": ["phone"]}})()
+    schema.deserialize({"card": "1", "address": "A"})
+
+
+def test_dependent_required_ignored_by_subclass():
+    """A subclass can enforce the keyword in its own way."""
+
+    class Custom(Object):
+        ignore = Object.ignore | {"dependentRequired"}
+
+    schema = Custom.from_json(DEPENDENT, name='')()
+    assert schema.deserialize({"card": "1"}) == {"card": "1"}

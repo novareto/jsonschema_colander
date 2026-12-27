@@ -3,7 +3,7 @@ import colander
 from functools import partial
 from typing import Optional, Dict, ClassVar, Type, Iterable, Mapping
 from .meta import JSONField, DefinitionsHolder, READONLY_WIDGET
-from .validators import NumberRange, MultipleOf
+from .validators import NumberRange, MultipleOf, Enum, EnumItems, DependentRequired
 from .converter import converter
 
 
@@ -92,6 +92,7 @@ class String(JSONField):
             validators.append(colander.Regex(params["pattern"]))
         if "enum" in available:
             attributes["choices"] = [(v, v) for v in params["enum"]]
+            validators.append(Enum(params["enum"]))
         if "format" in available:
             format = attributes["format"] = params["format"]
             if format == "binary":
@@ -133,8 +134,8 @@ class Number(JSONField):
     def extract(cls, params: Mapping, available: set):
         validators = []
         attributes = {}
-        if default := params.get("default"):
-            attributes["default"] = default
+        if "default" in available:
+            attributes["default"] = params["default"]
         if {"minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum"} & available:
             validators.append(
                 NumberRange(
@@ -148,6 +149,7 @@ class Number(JSONField):
             validators.append(MultipleOf(params["multipleOf"]))
         if "enum" in available:
             attributes["choices"] = [(v, v) for v in params["enum"]]
+            validators.append(Enum(params["enum"]))
         return validators, attributes
 
 
@@ -237,6 +239,7 @@ class Array(JSONField):
 
         if "enum" in items:
             self.attributes["choices"] = [(v, v) for v in items["enum"]]
+            self.validators.append(EnumItems(items["enum"]))
         else:
             subtype = items["type"]
             self.subfield = converter.lookup(subtype).from_json(
@@ -269,6 +272,14 @@ class Object(JSONField, DefinitionsHolder):
 
     fields: Optional[Dict[str, JSONField]] = None
     definitions: Optional[Dict] = None
+
+    @classmethod
+    def extract(cls, params: Mapping, available: set):
+        validators = []
+        # A subclass that enforces the keyword itself lists it in `ignore`.
+        if "dependentRequired" in available - cls.ignore:
+            validators.append(DependentRequired(params["dependentRequired"]))
+        return validators, {}
 
     def get_factory(self):
         if self.factory is not None:

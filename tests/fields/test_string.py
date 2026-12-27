@@ -128,8 +128,36 @@ def test_enum():
     assert field.get_factory() == colander.String
 
     schema = field()
-    schema.deserialize('Dagger')
-    schema.deserialize('foo')
+    assert schema.deserialize('foo') == 'foo'
+
+    with pytest.raises(colander.Invalid) as exc:
+        schema.deserialize('Dagger')
+    assert exc.value.asdict() == {'test': '"Dagger" is not one of foo, bar'}
+
+
+@pytest.mark.parametrize('format,valid,invalid', [
+    ('date', '2024-01-31', '2024-02-01'),
+    ('time', '10:30:00', '11:30:00'),
+    ('date-time', '2024-01-31T10:30:00Z', '2024-01-31T11:30:00Z'),
+])
+def test_enum_with_format(format, valid, invalid):
+    schema = String.from_json({
+        "type": "string",
+        "format": format,
+        "enum": [valid]
+    }, name='test', required=True)()
+
+    schema.deserialize(valid)
+    with pytest.raises(colander.Invalid):
+        schema.deserialize(invalid)
+
+
+def test_optional_enum():
+    schema = String.from_json({
+        "type": "string",
+        "enum": ['foo', 'bar']
+    }, name='test')()
+    assert schema.deserialize('') is colander.drop
 
 
 def test_unhandled_attribute():
