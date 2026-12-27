@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "jsonschema_colander"
-version = "0.3"
+version = "0.4"
 authors = [{name = "Novareto GmbH", email = "ck@novareto.de"}]
 maintainers = [{name = "Novareto GmbH", email = "ck@novareto.de"}]
 classifiers = [
@@ -14,10 +14,12 @@ classifiers = [
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
   "Typing :: Typed"
 ]
 description = "Colander schema from jsonschema"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = ["colander>=1.8", "jsonschema", "unflatten"]
 license = "MIT"
 readme = "README.md"
