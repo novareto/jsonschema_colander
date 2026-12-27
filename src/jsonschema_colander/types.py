@@ -5,6 +5,7 @@ from typing import Optional, Dict, ClassVar, Type, Iterable, Mapping
 from .meta import JSONField, DefinitionsHolder, READONLY_WIDGET
 from .validators import NumberRange, MultipleOf, Enum, EnumItems
 from .conditions import Conditions, KEYWORDS as CONDITIONS
+from .variants import get_choices
 from .mapping import FormMapping
 from .converter import converter
 
@@ -51,6 +52,7 @@ class String(JSONField):
         "format",
         "pattern",
         "enum",
+        "oneOf",
         "minLength",
         "maxLength",
         "writeOnly",
@@ -109,9 +111,9 @@ class String(JSONField):
             attributes["default"] = params.get("default")
         if "pattern" in available:
             validators.append(colander.Regex(params["pattern"]))
-        if "enum" in available:
-            attributes["choices"] = [(v, v) for v in params["enum"]]
-            validators.append(Enum(params["enum"]))
+        if choices := get_choices(params):
+            attributes["choices"] = choices
+            validators.append(Enum([value for value, label in choices]))
         if "format" in available:
             format = attributes["format"] = params["format"]
             if format == "binary":
@@ -133,6 +135,7 @@ class Number(JSONField):
     supported = {"integer", "number"}
     allowed = {
         "enum",
+        "oneOf",
         "format",
         "minimum",
         "maximum",
@@ -178,9 +181,9 @@ class Number(JSONField):
             )
         if "multipleOf" in available:
             validators.append(MultipleOf(params["multipleOf"]))
-        if "enum" in available:
-            attributes["choices"] = [(v, v) for v in params["enum"]]
-            validators.append(Enum(params["enum"]))
+        if choices := get_choices(params):
+            attributes["choices"] = choices
+            validators.append(Enum([value for value, label in choices]))
         return validators, attributes
 
 
@@ -260,10 +263,10 @@ class Array(JSONField):
             self.subfield = None
             return
 
-        items = self.resolve(items)
-        if "enum" in items:
-            self.attributes["choices"] = [(v, v) for v in items["enum"]]
-            self.validators.append(EnumItems(items["enum"]))
+        items, _ = self.resolve(items)
+        if choices := get_choices(items):
+            self.attributes["choices"] = choices
+            self.validators.append(EnumItems([value for value, label in choices]))
         else:
             subtype = items["type"]
             self.subfield = converter.lookup(subtype).from_json(
@@ -293,7 +296,7 @@ class Object(JSONField, DefinitionsHolder):
         "$comment",
     }
     supported = {"object"}
-    allowed = {"required", "properties", "definitions"} | CONDITIONS
+    allowed = {"required", "properties", "definitions", "$defs"} | CONDITIONS
 
     fields: Optional[Dict[str, JSONField]] = None
     definitions: Optional[Dict] = None
@@ -331,15 +334,21 @@ class Object(JSONField, DefinitionsHolder):
         for property_name, definition in properties.items():
             if property_name not in include:
                 continue
-            definition = self.resolve(definition)
+            definition, nullable = self.resolve(definition)
             if type_ := definition.get("type", None):
                 field = converter.lookup(type_)
                 fields[property_name] = field.from_json(
                     definition,
                     name=property_name,
-                    required=property_name in requirements,
+                    # Null is submitted as a blank input.
+                    required=property_name in requirements and not nullable,
                     parent=self,
                     config=self.config,
+                )
+            elif "anyOf" in definition or "oneOf" in definition:
+                raise NotImplementedError(
+                    f"Property {property_name} has several structures: "
+                    "this is not possible in a form."
                 )
             else:
                 raise NotImplementedError(
@@ -351,7 +360,11 @@ class Object(JSONField, DefinitionsHolder):
     def from_json(cls, params: Mapping, **kwargs):
         node = super().from_json(params, **kwargs)
         inherited = node.get_definitions(node.parent)
-        node.definitions = inherited | params.get("definitions", {})
+        node.definitions = (
+            inherited
+            | params.get("definitions", {})
+            | params.get("$defs", {})  # the current name of `definitions`
+        )
         node.set_fields(
             params.get("properties", {}),
             params.get("required", []),

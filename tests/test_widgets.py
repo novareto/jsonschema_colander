@@ -26,6 +26,13 @@ def test_number_enum_is_a_select(type_, selected):
     assert 'selected' in option
 
 
+def test_labelled_choices():
+    html = render({
+        "type": "string", "oneOf": [{"const": "de", "title": "Germany"}]
+    }, "de")
+    assert '>Germany</option>' in html
+
+
 @pytest.mark.parametrize('required,blank', [((), True), (("field",), False)])
 def test_blank_option(required, blank):
     """Only an optional field can be left empty."""

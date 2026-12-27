@@ -3,6 +3,7 @@ import colander
 from functools import cached_property
 from types import MappingProxyType
 import typing as t
+from .variants import unwrap_nullable
 
 try:
     from deform.schema import default_widget_makers
@@ -132,8 +133,9 @@ class JSONField(abc.ABC):
             node = node.parent
         return {}
 
-    def resolve(self, definition: t.Mapping) -> t.Mapping:
+    def resolve(self, definition: t.Mapping) -> t.Tuple[t.Mapping, bool]:
         """Follows the `$ref` of a child definition, until there is none left.
+        Returns the final definition, and whether it accepts null.
 
         Keywords next to the `$ref`, such as a title, win over the ones of
         the referenced definition.
@@ -148,6 +150,7 @@ class JSONField(abc.ABC):
             ancestor = ancestor.parent
 
         definitions = self.get_definitions(self)
+        definition, nullable = unwrap_nullable(definition)
         while ref := definition.get('$ref'):
             if ref in above or ref in followed:
                 raise NotImplementedError(f'Recursive reference: {ref}.')
@@ -158,10 +161,12 @@ class JSONField(abc.ABC):
             if name not in definitions:
                 raise NotImplementedError(f'Unknown reference: {ref}.')
             siblings = {k: v for k, v in definition.items() if k != '$ref'}
-            definition = {**definitions[name], **siblings}
+            definition, null = unwrap_nullable(
+                {**definitions[name], **siblings})
+            nullable = nullable or null
 
         self.expanding = followed
-        return definition
+        return definition, nullable
 
     def get_options(self):
         if not self.required:
@@ -226,7 +231,13 @@ class JSONField(abc.ABC):
             config: t.Optional[dict] = None,
             required: bool = False
     ):
+        params, _ = unwrap_nullable(params)
         available = set(params.keys())
+        if 'anyOf' in available - cls.ignore - cls.allowed:
+            raise NotImplementedError(
+                "'anyOf' is only supported to make a field nullable: "
+                "a form cannot have several structures."
+            )
         if illegal := ((available - cls.ignore) - cls.allowed):
             raise NotImplementedError(
                 f'Unsupported attributes: {illegal} for {cls}.')
