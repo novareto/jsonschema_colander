@@ -1,9 +1,14 @@
 """The colander type of the objects: a Mapping that knows about forms.
 """
+from typing import Any
+
 import colander
 
+from .aliases import Node
+from .conditions import Conditions
 
-def is_blank(node, cstruct) -> bool:
+
+def is_blank(node: Node, cstruct: Any) -> bool:
     """Tells if nothing was filled in, for a node and all its children.
     """
     if cstruct is None or cstruct is colander.null:
@@ -22,7 +27,7 @@ def is_blank(node, cstruct) -> bool:
     return False
 
 
-def valid_values(node, cstruct):
+def valid_values(node: Node, cstruct: Any) -> Any:
     """Deserializes the fields one by one, leaving out the invalid ones.
 
     An invalid field does not prevent its siblings from being returned, at any
@@ -61,12 +66,15 @@ class Mapping(colander.Mapping):
     invalid. All the errors are thus displayed at once.
     """
 
-    def __init__(self, unknown='ignore', optional=False, conditions=None):
+    def __init__(self,
+                 unknown: str = 'ignore',
+                 optional: bool = False,
+                 conditions: Conditions | None = None) -> None:
         super().__init__(unknown)
         self.optional = optional
         self.conditions = conditions
 
-    def deserialize(self, node, cstruct):
+    def deserialize(self, node: Node, cstruct: Any) -> Any:
         try:
             value = super().deserialize(node, cstruct)
         except colander.Invalid as error:
@@ -77,8 +85,8 @@ class Mapping(colander.Mapping):
             raise
 
         if self.conditions is not None and value is not colander.null:
-            error = colander.Invalid(node)
-            self.conditions.check(value, error)
-            if error.msg is not None or error.children:
-                raise error
+            broken = colander.Invalid(node)
+            self.conditions.check(value, broken)
+            if broken.msg is not None or broken.children:
+                raise broken
         return value

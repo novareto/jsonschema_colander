@@ -1,10 +1,16 @@
 import abc
-import colander
-from functools import cached_property
+from collections.abc import Mapping, Sequence
 from types import MappingProxyType
-import typing as t
+from typing import TYPE_CHECKING, Any, ClassVar
+
+import colander
+
+from .aliases import Config, Factory, JSONSchema, Node, Validator, Widget
 from .converter import Converter, converter as default_converter
 from .variants import unwrap_nullable
+
+if TYPE_CHECKING:
+    from typing_extensions import Self
 
 try:
     from deform.schema import default_widget_makers
@@ -14,7 +20,7 @@ except ImportError:
     READONLY_WIDGET = False
 
 
-def ignore_submitted(value):
+def ignore_submitted(value: object) -> Any:
     """Preparer of the `readOnly` fields: the browser cannot set their value.
 
     Colander then uses the `missing` value of the field.
@@ -24,26 +30,26 @@ def ignore_submitted(value):
 
 class Path(str):
 
-    fragments: t.Sequence[str]
+    fragments: Sequence[str]
 
-    def __new__(cls, value: t.Union[str, 'Path']):
+    def __new__(cls, value: 'str | Path') -> 'Path':
         if isinstance(value, Path):
             return value  # idempotency
         string = super().__new__(cls, value)
         string.fragments = string.split('.')
         return string
 
-    def resolve(self, node: t.Mapping[str, t.Any]) -> t.Any:
+    def resolve(self, node: Mapping[str, Any]) -> Any:
         for stub in self.fragments:
            node = node[stub]
         return node
 
-    def missing(self, fallback=None):
+    def missing(self, fallback: Any = None) -> colander.deferred:
         """Finds the value of a readonly field in the data bound to the schema.
         The fallback is used if there is no such value.
         """
         @colander.deferred
-        def deferred_missing(node, kw):
+        def deferred_missing(node: Node, kw: dict[str, Any]) -> Any:
             """in order to work, you need to bind the schema with 'data'.
             'data' being the equivalent of the appstruct.
             """
@@ -57,7 +63,7 @@ class Path(str):
         return deferred_missing
 
     @classmethod
-    def create(cls, parent, name: str):
+    def create(cls, parent: 'JSONField | None', name: str | None) -> 'Path':
         if parent is None:
             return cls(name or "")
         if name:
@@ -70,50 +76,51 @@ class Path(str):
 
 
 class DefinitionsHolder:
-    definitions: t.Optional[t.Mapping]
+    definitions: dict[str, JSONSchema] | None
 
 
 class JSONField(abc.ABC):
-    supported: t.ClassVar[set]
-    ignore: t.ClassVar[set] = {
+    supported: ClassVar[set[str]]
+    ignore: ClassVar[set[str]] = {
         'name', 'type', 'title', 'description', 'examples', '$comment',
         'readOnly',  # handled here, for all the types
     }
-    allowed: t.ClassVar[set] = {'default'}
+    allowed: ClassVar[set[str]] = {'default'}
 
     type: str
-    name: str
-    label: str
-    description: str
-    validators: t.List
-    attributes: t.Dict
+    name: str | None
+    label: str | None
+    description: str | None
+    validators: list[Validator]
+    attributes: dict[str, Any]  # given to the colander node
     required: bool
     readonly: bool  # displayed, but not editable
     protected: bool  # readonly because of the schema: see `get_options`
-    __path__: str
-    parent: t.Optional['JSONField'] = None
-    factory: t.Optional[t.Callable] = None
-    config: t.Optional[t.Mapping] = None
+    __path__: Path
+    parent: 'JSONField | None' = None
+    factory: Factory | None = None
+    config: Config
+    fieldconf: Mapping[str, Any]  # the part of `config` about this field
     converter: Converter  # where to find the classes of the children
 
     # The `$ref`s followed to create the child being built.
     # See `resolve`: this is how recursive definitions are detected.
-    expanding: t.Sequence[str] = ()
+    expanding: Sequence[str] = ()
 
     def __init__(self,
                  type: str,
-                 name: str,
+                 name: str | None,
                  required: bool,
-                 validators: t.List,
-                 attributes: t.Dict,
+                 validators: list[Validator],
+                 attributes: dict[str, Any],
                  *,
-                 label: str = '',
-                 description: str = '',
-                 config: t.Optional[t.Mapping] = None,
-                 parent: t.Optional['JSONField'] = None,
+                 label: str | None = '',
+                 description: str | None = '',
+                 config: Config | None = None,
+                 parent: 'JSONField | None' = None,
                  protected: bool = False,
-                 converter: t.Optional[Converter] = None
-                 ):
+                 converter: Converter | None = None
+                 ) -> None:
         if type not in self.supported:
             raise TypeError(
                 f'{self.__class__} does not support the {type} type.')
@@ -142,8 +149,8 @@ class JSONField(abc.ABC):
         # for instance.
         self.protected = protected and self.readonly
         self.validators = validators
-        if validators := self.fieldconf.get('validators'):
-            self.validators.extend(validators)
+        if additional := self.fieldconf.get('validators'):
+            self.validators.extend(additional)
         self.attributes = attributes
         self.parent = parent
 
@@ -156,7 +163,8 @@ class JSONField(abc.ABC):
                 converter = default_converter
         self.converter = converter
 
-    def get_definitions(self, node):
+    def get_definitions(
+            self, node: 'JSONField | None') -> dict[str, JSONSchema]:
         """Definitions of the closest holder, going up from the given node.
         """
         while node is not None:
@@ -165,7 +173,7 @@ class JSONField(abc.ABC):
             node = node.parent
         return {}
 
-    def resolve(self, definition: t.Mapping) -> t.Tuple[t.Mapping, bool]:
+    def resolve(self, definition: JSONSchema) -> tuple[JSONSchema, bool]:
         """Follows the `$ref` of a child definition, until there is none left.
         Returns the final definition, and whether it accepts null.
 
@@ -179,8 +187,8 @@ class JSONField(abc.ABC):
 
         # A definition that is already being expanded higher in the tree
         # contains itself: the form would be infinite.
-        followed = []
-        above = set()
+        followed: list[str] = []
+        above: set[str] = set()
         ancestor = self.parent
         while ancestor is not None:
             above.update(ancestor.expanding)
@@ -204,7 +212,8 @@ class JSONField(abc.ABC):
         self.expanding = followed
         return definition, nullable
 
-    def get_options(self):
+    def get_options(self) -> dict[str, Any]:
+        missing: Any  # a value, or one of the markers of colander
         if self.protected:
             # Not even required: the user has no way to fill it.
             missing = self.__path__.missing(
@@ -233,17 +242,17 @@ class JSONField(abc.ABC):
         return options
 
     @abc.abstractmethod
-    def get_factory(self):
+    def get_factory(self) -> Factory:
         """Returns the colander type needed for the schema node.
         """
         pass
 
-    def create_type(self, factory):
+    def create_type(self, factory: Factory) -> colander.SchemaType:
         """Instantiates the colander type returned by `get_factory`.
         """
         return factory()
 
-    def get_widget(self, factory, options):
+    def get_widget(self, factory: Factory, options: dict[str, Any]) -> Widget:
         if widget := default_widget_makers.get(factory):
             if isinstance(widget, colander.deferred):
                 return widget
@@ -252,28 +261,33 @@ class JSONField(abc.ABC):
             return widget()
         return None
 
-    def __call__(self):
+    def __call__(self) -> Node:
         factory = self.get_factory()
         options = self.get_options()
         widget = self.get_widget(factory, options)
-        return colander.SchemaNode(
+        node: Any = colander.SchemaNode(
             self.create_type(factory), widget=widget, **options)
+        return node
 
     @classmethod
-    def extract(cls, params: dict, available: set) -> t.Tuple[t.List, t.Dict]:
+    def extract(
+            cls, params: JSONSchema, available: set[str]
+    ) -> tuple[list[Validator], dict[str, Any]]:
+        """Returns the validators and the attributes, from the keywords.
+        """
         return [], {}
 
     @classmethod
     def from_json(
             cls,
-            params: dict,
+            params: JSONSchema,
             *,
-            parent: t.Optional['JSONField'] = None,
-            name: t.Optional[str] = None,
-            config: t.Optional[dict] = None,
+            parent: 'JSONField | None' = None,
+            name: str | None = None,
+            config: Config | None = None,
             required: bool = False,
-            converter: t.Optional[Converter] = None
-    ):
+            converter: Converter | None = None
+    ) -> 'Self':
         params, _ = unwrap_nullable(params)
         available = set(params.keys())
         if 'anyOf' in available - cls.ignore - cls.allowed:

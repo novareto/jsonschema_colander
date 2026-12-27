@@ -9,13 +9,13 @@ common cases can still be expressed:
 
 Everything else is refused, rather than silently ignored.
 """
-import typing as t
+from .aliases import Choices, JSONSchema
 
 
 NULL = {'type': 'null'}
 
 
-def unwrap_nullable(definition: t.Mapping) -> t.Tuple[t.Mapping, bool]:
+def unwrap_nullable(definition: JSONSchema) -> tuple[JSONSchema, bool]:
     """Returns the definition without its null variant, and whether it had one.
 
         {type: [string, null]}            ->  {type: string}, True
@@ -51,7 +51,7 @@ def unwrap_nullable(definition: t.Mapping) -> t.Tuple[t.Mapping, bool]:
     return definition, nullable
 
 
-def get_choices(params: t.Mapping) -> t.List[t.Tuple[t.Any, str]]:
+def get_choices(params: JSONSchema) -> Choices:
     """Returns the (value, label) pairs of the choices, if there are any.
 
         {enum: [a, b]}                    ->  [(a, a), (b, b)]
@@ -63,7 +63,7 @@ def get_choices(params: t.Mapping) -> t.List[t.Tuple[t.Any, str]]:
     if 'const' in params:
         return [(params['const'], params['const'])]
 
-    choices = []
+    choices: Choices = []
     for variant in params.get('oneOf', []):
         if 'const' not in variant:
             raise NotImplementedError(

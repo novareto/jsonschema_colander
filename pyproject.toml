@@ -13,7 +13,8 @@ classifiers = [
   "Natural Language :: English",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
-  "Programming Language :: Python :: 3.13"
+  "Programming Language :: Python :: 3.13",
+  "Typing :: Typed"
 ]
 description = "Colander schema from jsonschema"
 requires-python = ">=3.10"
@@ -27,3 +28,6 @@ Changelog = "https://github.com/Novareto/jsonschema_colander/blob/main/CHANGELOG
 
 [project.optional-dependencies]
 test = ["PyHamcrest", "pytest>=3"]
+
+[tool.setuptools.package-data]
+jsonschema_colander = ["py.typed"]

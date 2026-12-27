@@ -1,21 +1,26 @@
 import math
+from collections.abc import Iterable
+from typing import Any
+
 import colander
+
+from .aliases import JSONValue, Node
 
 
 class NumberRange(colander.Range):
 
     def __init__(self,
-                 min=None,
-                 max=None,
-                 exclusive_min=None,
-                 exclusive_max=None,
-                 min_err=colander.Range._MIN_ERR,
-                 max_err=colander.Range._MAX_ERR):
+                 min: float | None = None,
+                 max: float | None = None,
+                 exclusive_min: float | None = None,
+                 exclusive_max: float | None = None,
+                 min_err: str = colander.Range._MIN_ERR,
+                 max_err: str = colander.Range._MAX_ERR) -> None:
         self.exclusive_min = exclusive_min
         self.exclusive_max = exclusive_max
         super().__init__(min=min, max=max, min_err=min_err, max_err=max_err)
 
-    def __call__(self, node, value):
+    def __call__(self, node: Node, value: float | None) -> None:
         if value is not None and not math.isnan(value):
             if self.min is not None and value < self.min:
                 raise colander.Invalid(node, colander._(
@@ -47,10 +52,10 @@ class NumberRange(colander.Range):
 
 class MultipleOf:
 
-    def __init__(self, multiple_of):
+    def __init__(self, multiple_of: float) -> None:
         self.multiple_of = multiple_of
 
-    def __call__(self, node, value):
+    def __call__(self, node: Node, value: float | None) -> None:
         if value is None or (isinstance(value, float) and math.isnan(value)):
             return
         remainder = abs(value % self.multiple_of)
@@ -68,10 +73,10 @@ class Enum:
     a date. They go through the type of the node before being compared.
     """
 
-    def __init__(self, choices):
+    def __init__(self, choices: Iterable[JSONValue]) -> None:
         self.choices = tuple(choices)
 
-    def matches(self, node, value):
+    def matches(self, node: Node, value: Any) -> bool:
         if value in self.choices:
             return True  # the usual case: no need to convert the choices
         for choice in self.choices:
@@ -82,7 +87,7 @@ class Enum:
                 continue
         return False
 
-    def __call__(self, node, value):
+    def __call__(self, node: Node, value: Any) -> None:
         if not self.matches(node, value):
             colander.OneOf(self.choices)(node, value)
 
@@ -94,10 +99,10 @@ class EnumItems:
     so the comparison is done on strings.
     """
 
-    def __init__(self, choices):
+    def __init__(self, choices: Iterable[JSONValue]) -> None:
         self.choices = tuple(choices)
 
-    def __call__(self, node, value):
+    def __call__(self, node: Node, value: Iterable[Any]) -> None:
         validate = colander.OneOf([str(choice) for choice in self.choices])
         for item in value:
             validate(node, str(item))
@@ -111,9 +116,9 @@ class UniqueItems:
 
     message = colander._('Already in the list')
 
-    def __call__(self, node, value):
+    def __call__(self, node: Node, value: Iterable[Any]) -> None:
         error = colander.Invalid(node)
-        seen = []  # not a set: the items may be objects
+        seen: list[Any] = []  # not a set: the items may be objects
         for position, item in enumerate(value):
             if item not in seen:
                 seen.append(item)

@@ -22,6 +22,7 @@
 - The messages of the rules can be changed with `conditions_class`.
 - The registries of fields can be merged, with `|` and `|=`. The right one
   wins. `Converter.convert` creates a form with the fields of a registry.
+- The package is typed.
 
 ### Changed
 
