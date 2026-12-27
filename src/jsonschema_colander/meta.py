@@ -62,7 +62,7 @@ class DefinitionsHolder:
 class JSONField(abc.ABC):
     supported: t.ClassVar[set]
     ignore: t.ClassVar[set] = {
-        'name', 'type', 'title', 'description', 'anyOf', 'if', 'then', 'else'
+        'name', 'type', 'title', 'description', 'examples', '$comment'
     }
     allowed: t.ClassVar[set] = {'default'}
 

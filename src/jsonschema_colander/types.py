@@ -3,7 +3,8 @@ import colander
 from functools import partial
 from typing import Optional, Dict, ClassVar, Type, Iterable, Mapping
 from .meta import JSONField, DefinitionsHolder, READONLY_WIDGET
-from .validators import NumberRange, MultipleOf, Enum, EnumItems, DependentRequired
+from .validators import NumberRange, MultipleOf, Enum, EnumItems
+from .conditions import Conditions, KEYWORDS as CONDITIONS
 from .mapping import FormMapping
 from .converter import converter
 
@@ -292,18 +293,11 @@ class Object(JSONField, DefinitionsHolder):
         "$comment",
     }
     supported = {"object"}
-    allowed = {"required", "properties", "definitions", "dependentRequired"}
+    allowed = {"required", "properties", "definitions"} | CONDITIONS
 
     fields: Optional[Dict[str, JSONField]] = None
     definitions: Optional[Dict] = None
-
-    @classmethod
-    def extract(cls, params: Mapping, available: set):
-        validators = []
-        # A subclass that enforces the keyword itself lists it in `ignore`.
-        if "dependentRequired" in available - cls.ignore:
-            validators.append(DependentRequired(params["dependentRequired"]))
-        return validators, {}
+    conditions: Optional[Conditions] = None
 
     def get_factory(self):
         if self.factory is not None:
@@ -322,6 +316,7 @@ class Object(JSONField, DefinitionsHolder):
                 unknown=node.typ.unknown,
                 # The form itself and the rows of an array have to be filled.
                 optional=not self.required and isinstance(self.parent, Object),
+                conditions=self.conditions,
             )
         return node
 
@@ -361,4 +356,12 @@ class Object(JSONField, DefinitionsHolder):
             params.get("properties", {}),
             params.get("required", []),
         )
+        # A subclass that enforces a keyword itself lists it in `ignore`.
+        rules = {
+            keyword: params[keyword]
+            for keyword in CONDITIONS - cls.ignore
+            if params.get(keyword)
+        }
+        if rules:
+            node.conditions = Conditions(rules, node.definitions)
         return node
