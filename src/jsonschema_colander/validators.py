@@ -101,3 +101,26 @@ class EnumItems:
         validate = colander.OneOf([str(choice) for choice in self.choices])
         for item in value:
             validate(node, str(item))
+
+
+class UniqueItems:
+    """Succeeds if the list does not contain the same item twice.
+
+    The error is reported on the repeated items, rather than on the list.
+    """
+
+    message = colander._('Already in the list')
+
+    def __call__(self, node, value):
+        error = colander.Invalid(node)
+        seen = []  # not a set: the items may be objects
+        for position, item in enumerate(value):
+            if item not in seen:
+                seen.append(item)
+            elif node.children:
+                repeated = colander.Invalid(node.children[0], self.message)
+                error.add(repeated, position)
+            else:
+                error.msg = self.message  # checkboxes: no node for the items
+        if error.children or error.msg is not None:
+            raise error

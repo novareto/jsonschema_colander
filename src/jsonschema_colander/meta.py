@@ -13,6 +13,14 @@ except ImportError:
     READONLY_WIDGET = False
 
 
+def ignore_submitted(value):
+    """Preparer of the `readOnly` fields: the browser cannot set their value.
+
+    Colander then uses the `missing` value of the field.
+    """
+    return colander.null
+
+
 class Path(str):
 
     fragments: t.Sequence[str]
@@ -29,7 +37,10 @@ class Path(str):
            node = node[stub]
         return node
 
-    def missing(self):
+    def missing(self, fallback=None):
+        """Finds the value of a readonly field in the data bound to the schema.
+        The fallback is used if there is no such value.
+        """
         @colander.deferred
         def deferred_missing(node, kw):
             """in order to work, you need to bind the schema with 'data'.
@@ -40,7 +51,8 @@ class Path(str):
                     return self.resolve(data)
                 except (KeyError, TypeError):
                     # TypeError: the path goes through the items of a list.
-                    return None
+                    return fallback
+            return fallback
         return deferred_missing
 
     @classmethod
@@ -63,7 +75,8 @@ class DefinitionsHolder:
 class JSONField(abc.ABC):
     supported: t.ClassVar[set]
     ignore: t.ClassVar[set] = {
-        'name', 'type', 'title', 'description', 'examples', '$comment'
+        'name', 'type', 'title', 'description', 'examples', '$comment',
+        'readOnly',  # handled here, for all the types
     }
     allowed: t.ClassVar[set] = {'default'}
 
@@ -74,7 +87,8 @@ class JSONField(abc.ABC):
     validators: t.List
     attributes: t.Dict
     required: bool
-    readonly: bool
+    readonly: bool  # displayed, but not editable
+    protected: bool  # readonly because of the schema: see `get_options`
     __path__: str
     parent: t.Optional['JSONField'] = None
     factory: t.Optional[t.Callable] = None
@@ -94,7 +108,8 @@ class JSONField(abc.ABC):
                  label: str = '',
                  description: str = '',
                  config: t.Optional[t.Mapping] = None,
-                 parent: t.Optional['JSONField'] = None
+                 parent: t.Optional['JSONField'] = None,
+                 protected: bool = False
                  ):
         if type not in self.supported:
             raise TypeError(
@@ -115,9 +130,14 @@ class JSONField(abc.ABC):
         self.label = label or name
         self.description = description
         self.required = required
+        # The content of a `readOnly` object or array is `readOnly` too.
+        protected = protected or (parent is not None and parent.protected)
         self.readonly = self.fieldconf.get(
-            'readonly', self.config.get('readonly', False)
+            'readonly', self.config.get('readonly', protected)
         )
+        # The configuration may open a `readOnly` field, for an administrator
+        # for instance.
+        self.protected = protected and self.readonly
         self.validators = validators
         if validators := self.fieldconf.get('validators'):
             self.validators.extend(validators)
@@ -173,7 +193,11 @@ class JSONField(abc.ABC):
         return definition, nullable
 
     def get_options(self):
-        if not self.required:
+        if self.protected:
+            # Not even required: the user has no way to fill it.
+            missing = self.__path__.missing(
+                fallback=self.attributes.get('default', colander.drop))
+        elif not self.required:
             if self.readonly:
                 missing = self.__path__.missing()
             else:
@@ -188,6 +212,8 @@ class JSONField(abc.ABC):
             'description': self.description,
             'missing': missing
         }
+        if self.protected:
+            options['preparer'] = ignore_submitted
         if len(self.validators) > 1:
             options['validator'] = colander.All(*self.validators)
         elif len(self.validators) == 1:
@@ -255,5 +281,6 @@ class JSONField(abc.ABC):
             parent=parent,
             config=config,
             label=params.get('title'),
-            description=params.get('description')
+            description=params.get('description'),
+            protected=params.get('readOnly', False)
         )

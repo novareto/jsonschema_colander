@@ -3,7 +3,7 @@ import colander
 from functools import partial
 from typing import Optional, Dict, ClassVar, Type, Iterable, Mapping
 from .meta import JSONField, DefinitionsHolder, READONLY_WIDGET
-from .validators import NumberRange, MultipleOf, Enum, EnumItems
+from .validators import NumberRange, MultipleOf, Enum, EnumItems, UniqueItems
 from .conditions import Conditions, KEYWORDS as CONDITIONS
 from .variants import get_choices
 from .mapping import FormMapping
@@ -17,6 +17,7 @@ try:
         "password": deform.widget.PasswordWidget,
         "textarea": deform.widget.TextAreaWidget,
     }
+    sequence_widget = deform.widget.SequenceWidget
     enum_widgets = {
         colander.String: deform.widget.SelectWidget,
         colander.List: deform.widget.CheckboxChoiceWidget,
@@ -26,6 +27,7 @@ try:
 except ImportError:
     string_widgets = {}
     enum_widgets = {}
+    sequence_widget = None
 
 
 def get_choices_widget(field: JSONField, factory):
@@ -53,6 +55,7 @@ class String(JSONField):
         "pattern",
         "enum",
         "oneOf",
+        "const",
         "minLength",
         "maxLength",
         "writeOnly",
@@ -136,6 +139,7 @@ class Number(JSONField):
     allowed = {
         "enum",
         "oneOf",
+        "const",
         "format",
         "minimum",
         "maximum",
@@ -187,15 +191,31 @@ class Number(JSONField):
         return validators, attributes
 
 
+def unchecked_is_missing(value):
+    """Preparer of the boxes that have to be checked, such as "I accept".
+
+    An unchecked box is submitted as false. Once it is considered missing, the
+    field behaves like any other: an error if it is required, nothing if not.
+    """
+    return colander.null if value is False else value
+
+
 @converter.register("boolean")
 class Boolean(JSONField):
     supported = {"boolean"}
+    allowed = {"default", "const"}
 
     @classmethod
     def extract(cls, params: Mapping, available: set):
+        validators = []
+        attributes = {}
         if "default" in available:
-            return [], {"default": params["default"]}
-        return [], {}
+            attributes["default"] = params["default"]
+        if "const" in available:
+            validators.append(Enum([params["const"]]))
+            if params["const"] is True:
+                attributes["preparer"] = unchecked_is_missing
+        return validators, attributes
 
     def get_factory(self):
         if self.factory is not None:
@@ -206,7 +226,14 @@ class Boolean(JSONField):
 @converter.register("array")
 class Array(JSONField):
     supported = {"array"}
-    allowed = {"items", "minItems", "maxItems", "default", "definitions"}
+    allowed = {
+        "items",
+        "minItems",
+        "maxItems",
+        "uniqueItems",
+        "default",
+        "definitions",
+    }
     subfield: Optional[JSONField] = None
 
     def __init__(self, *args, subfield=None, **kwargs):
@@ -237,6 +264,9 @@ class Array(JSONField):
             subfield = self.subfield()
             if not subfield.name:
                 subfield.name = "item"
+            if self.protected and sequence_widget is not None:
+                # Without the buttons to add and remove items.
+                options["widget"] = sequence_widget(readonly=True)
             return factory(subfield, **options)
         widget = self.get_widget(factory, options)
         return colander.SchemaNode(factory(), widget=widget, **options)
@@ -254,6 +284,8 @@ class Array(JSONField):
             attributes["min_len"] = params.get("minItems", 0)
             if "maxItems" in params:
                 attributes["max_len"] = params.get("maxItems")
+        if params.get("uniqueItems"):
+            validators.append(UniqueItems())
         if "default" in available:
             attributes["default"] = params["default"]
         return validators, attributes

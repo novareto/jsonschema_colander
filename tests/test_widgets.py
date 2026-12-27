@@ -1,5 +1,6 @@
 """Rendering of the forms. These tests only run when deform is installed.
 """
+import datetime
 import pytest
 from jsonschema_colander.types import Object
 
@@ -38,3 +39,60 @@ def test_blank_option(required, blank):
     """Only an optional field can be left empty."""
     html = render({"type": "string", "enum": ["a", "b"]}, "a", required)
     assert ('value=""' in html) is blank
+
+
+# What a form needs to edit a value.
+CONTROLS = (
+    '<select', 'type="text"', 'type="checkbox"', 'deform-seq-add'
+)
+
+
+@pytest.mark.parametrize('definition,value,shown', [
+    ({"type": "string"}, "Kim", "Kim"),
+    ({"type": "integer"}, 42, "42"),
+    ({"type": "string", "enum": ["Kim", "Lee"]}, "Kim", "Kim"),
+    ({"type": "boolean"}, True, "True"),
+    (
+        {"type": "object", "properties": {"a": {"type": "string"}}},
+        {"a": "Kim"}, "Kim"
+    ),
+    ({"type": "array", "items": {"type": "string"}}, ["Kim"], "Kim"),
+    (
+        {"type": "array", "items": {"type": "string", "enum": ["Kim"]}},
+        ["Kim"], "Kim"
+    ),
+], ids=['text', 'number', 'select', 'checkbox', 'object', 'array', 'checkboxes'])
+def test_readonly(definition, value, shown):
+    """The value is displayed, without any way to edit it."""
+    editable = render(definition, value)
+    assert any(control in editable for control in CONTROLS)
+
+    html = render({**definition, "readOnly": True}, value)
+    assert not any(control in html for control in CONTROLS)
+    assert shown in html
+
+
+def test_readonly_submission():
+    """The whole cycle: a readonly field is not in the submitted data."""
+    schema = Object.from_json({
+        "type": "object",
+        "properties": {
+            "reference": {"type": "string", "readOnly": True},
+            "since": {"type": "string", "format": "date", "readOnly": True},
+            "people": {
+                "type": "array", "readOnly": True, "items": {
+                    "type": "object",
+                    "properties": {"name": {"type": "string"}},
+                    "required": ["name"]
+                }
+            },
+            "comment": {"type": "string"},
+        },
+        "required": ["reference", "since", "people"],
+    }, name='')()
+    data = {
+        "reference": "A-12", "since": datetime.date(2024, 1, 31),
+        "people": [{"name": "Kim"}]
+    }
+    form = deform.Form(schema.bind(data=data))
+    assert form.validate([("comment", "ok")]) == {**data, "comment": "ok"}

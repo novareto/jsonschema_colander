@@ -1,0 +1,29 @@
+{
+    "description": "Values that are imposed. A box with a constant of true has to be checked if it is required.",
+    "schema": {
+        "type": "object",
+        "properties": {
+            "terms": {"type": "boolean", "const": true},
+            "newsletter": {"type": "boolean", "const": true},
+            "version": {"type": "integer", "const": 2}
+        },
+        "required": ["terms", "version"]
+    },
+    "default": {},
+    "valid": [
+        {
+            "submitted": {"terms": "true", "newsletter": "true", "version": "2"},
+            "result": {"terms": true, "newsletter": true, "version": 2}
+        },
+        {
+            "submitted": {"terms": "true", "newsletter": "false", "version": "2"},
+            "result": {"terms": true, "version": 2}
+        }
+    ],
+    "invalid": [
+        {
+            "submitted": {"terms": "false", "newsletter": "false", "version": "1"},
+            "errors": {"terms": "Required", "version": "\"1\" is not one of 2"}
+        }
+    ]
+}

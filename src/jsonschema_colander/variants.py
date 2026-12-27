@@ -52,13 +52,16 @@ def unwrap_nullable(definition: t.Mapping) -> t.Tuple[t.Mapping, bool]:
 
 
 def get_choices(params: t.Mapping) -> t.List[t.Tuple[t.Any, str]]:
-    """Returns the (value, label) pairs of an `enum` or of a labelled `oneOf`.
+    """Returns the (value, label) pairs of the choices, if there are any.
 
         {enum: [a, b]}                    ->  [(a, a), (b, b)]
         {oneOf: [{const: a, title: A}]}   ->  [(a, A)]
+        {const: a}                        ->  [(a, a)]
     """
     if 'enum' in params:
         return [(value, value) for value in params['enum']]
+    if 'const' in params:
+        return [(params['const'], params['const'])]
 
     choices = []
     for variant in params.get('oneOf', []):

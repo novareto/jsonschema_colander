@@ -11,6 +11,7 @@ History
   - ``oneOf`` with ``const`` and ``title`` gives choices with labels
   - ``anyOf`` and ``type`` with ``null`` give an optional field. Any other
     ``anyOf`` is refused, it used to be ignored
+  - ``const``, ``uniqueItems`` and ``readOnly`` are supported
   - ``$defs`` is supported. A ``$ref`` can have a title, or lead to another
     ``$ref``. Recursions are reported
   - An optional object left blank no longer blocks the form

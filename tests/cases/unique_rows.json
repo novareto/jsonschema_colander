@@ -1,0 +1,58 @@
+{
+    "description": "Lists without duplicates. The error is on the repeated rows, not on the first one.",
+    "schema": {
+        "type": "object",
+        "properties": {
+            "emails": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {"type": "string", "format": "email"}
+            },
+            "people": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "name": {"type": "string"},
+                        "age": {"type": "integer"}
+                    }
+                }
+            },
+            "colors": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {"type": "string", "enum": ["red", "green"]}
+            }
+        }
+    },
+    "default": {},
+    "valid": [
+        {
+            "submitted": {
+                "emails": ["kim@example.com", "lee@example.com"],
+                "people": [{"name": "Kim", "age": "30"}, {"name": "Kim", "age": "40"}],
+                "colors": ["red", "green"]
+            },
+            "result": {
+                "emails": ["kim@example.com", "lee@example.com"],
+                "people": [{"name": "Kim", "age": 30}, {"name": "Kim", "age": 40}],
+                "colors": ["red", "green"]
+            }
+        }
+    ],
+    "invalid": [
+        {
+            "submitted": {
+                "emails": ["kim@example.com", "lee@example.com", "kim@example.com"],
+                "people": [{"name": "Kim", "age": "30"}, {"name": "Kim", "age": "30"}],
+                "colors": ["red", "red"]
+            },
+            "errors": {
+                "emails.2": "Already in the list",
+                "people.1": "Already in the list",
+                "colors": "Already in the list"
+            }
+        }
+    ]
+}
