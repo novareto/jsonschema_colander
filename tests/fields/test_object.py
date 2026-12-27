@@ -292,3 +292,22 @@ def test_subclass_refuses_blank_objects():
     }, name='')()
     assert schema.typ.optional is False
     assert schema["step"].typ.optional is False
+
+
+@pytest.mark.parametrize("boolean", [True, False])
+@pytest.mark.parametrize("definition", [
+    lambda boolean: boolean,
+    lambda boolean: {"$ref": "#/$defs/anything"},
+], ids=["direct", "ref"])
+def test_field_defined_by_a_boolean(definition, boolean):
+    with pytest.raises(NotImplementedError) as exc:
+        Object.from_json({
+            "type": "object",
+            "properties": {"address": {
+                "type": "object",
+                "properties": {"city": definition(boolean)},
+            }},
+            "$defs": {"anything": boolean},
+        }, name="")
+    assert str(exc.value) == (
+        "'address.city' is defined by a boolean: a form needs a type.")

@@ -173,15 +173,30 @@ class JSONField(abc.ABC):
             node = node.parent
         return {}
 
-    def resolve(self, definition: JSONSchema) -> tuple[JSONSchema, bool]:
-        """Follows the `$ref` of a child definition, until there is none left.
+    def refuse_boolean(
+            self, definition: JSONSchema | bool, name: str) -> JSONSchema:
+        """In JSON Schema, `true` and `false` are definitions: they accept
+        anything, or nothing. They don't tell which field to display.
+        """
+        if isinstance(definition, bool):
+            raise NotImplementedError(
+                f"'{Path.create(self, name)}' is defined by a boolean: "
+                "a form needs a type."
+            )
+        return definition
+
+    def resolve(
+            self, definition: JSONSchema | bool, name: str
+    ) -> tuple[JSONSchema, bool]:
+        """Follows the `$ref` of the child `name`, until there is none left.
         Returns the final definition, and whether it accepts null.
 
         Keywords next to the `$ref`, such as a title, win over the ones of
         the referenced definition.
         """
         self.expanding = ()
-        definition, nullable = unwrap_nullable(definition)
+        definition, nullable = unwrap_nullable(
+            self.refuse_boolean(definition, name))
         if '$ref' not in definition:
             return definition, nullable  # by far the most common case
 
@@ -201,12 +216,12 @@ class JSONField(abc.ABC):
             followed.append(ref)
             if not definitions:
                 raise NotImplementedError('Missing definitions.')
-            name = ref.split('/')[-1]
-            if name not in definitions:
+            target = ref.split('/')[-1]
+            if target not in definitions:
                 raise NotImplementedError(f'Unknown reference: {ref}.')
+            referenced = self.refuse_boolean(definitions[target], name)
             siblings = {k: v for k, v in definition.items() if k != '$ref'}
-            definition, null = unwrap_nullable(
-                {**definitions[name], **siblings})
+            definition, null = unwrap_nullable({**referenced, **siblings})
             nullable = nullable or null
 
         self.expanding = followed

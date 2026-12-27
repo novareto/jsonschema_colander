@@ -34,6 +34,8 @@
 
 ### Fixed
 
+- `if`, `then` and `else` can be `true` or `false`: a `false` was ignored,
+  unless it was in an `allOf`. A field defined by a boolean has a clear error.
 - `minLength`, `minItems`, `maxLength` and `maxItems` can be used on their own:
   a minimum without a maximum refused any value.
 - A default value of `0` is no longer lost on numbers.

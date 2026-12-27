@@ -283,3 +283,35 @@ def test_custom_message():
     }, name='')()
     assert get_errors(schema, {"status": "married"}) == {
         "partner": "Pflichtangabe"}
+
+
+IS_MARRIED = MARRIED["if"]
+
+
+@pytest.mark.parametrize('rules, refused, accepted', [
+    # `false` refuses everything, and `true` accepts everything
+    ({"if": IS_MARRIED, "then": False}, "married", "single"),
+    ({"if": IS_MARRIED, "else": False}, "single", "married"),
+    ({"if": IS_MARRIED, "then": True, "else": False}, "single", "married"),
+], ids=['then', 'else', 'true'])
+@pytest.mark.parametrize('nested', [False, True], ids=['root', 'allOf'])
+def test_boolean_consequence(rules, refused, accepted, nested):
+    schema = make_schema(
+        {"status": STRING}, **({"allOf": [rules]} if nested else rules))
+    # Without the submitted data, which `jsonschema` puts in its own message
+    assert get_errors(schema, {"status": refused}) == {"": "Invalid value"}
+    assert schema.deserialize({"status": accepted}) == {"status": accepted}
+
+
+@pytest.mark.parametrize('condition, required', [
+    (True, "partner"),
+    ({}, "partner"),  # the same as true
+    (False, "status"),
+])
+def test_boolean_condition(condition, required):
+    schema = make_schema({"status": STRING, "partner": STRING}, **{
+        "if": condition,
+        "then": {"required": ["partner"]},
+        "else": {"required": ["status"]},
+    })
+    assert get_errors(schema, {}) == {required: "Required"}

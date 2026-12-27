@@ -312,12 +312,12 @@ class Array(JSONField):
             attributes["default"] = params["default"]
         return validators, attributes
 
-    def set_items(self, items: JSONSchema | None) -> None:
+    def set_items(self, items: JSONSchema | bool | None) -> None:
         if not items:
             self.subfield = None
             return
 
-        items, _ = self.resolve(items)
+        items, _ = self.resolve(items, "items")
         if choices := get_choices(items):
             self.attributes["choices"] = choices
             self.validators.append(EnumItems([value for value, label in choices]))
@@ -390,7 +390,7 @@ class Object(JSONField, DefinitionsHolder):
 
     def set_fields(
             self,
-            properties: Mapping[str, JSONSchema],
+            properties: Mapping[str, JSONSchema | bool],
             requirements: Collection[str]
     ) -> None:
         fields: dict[str, JSONField] = {}
@@ -403,7 +403,7 @@ class Object(JSONField, DefinitionsHolder):
         for property_name, definition in properties.items():
             if property_name not in include:
                 continue
-            definition, nullable = self.resolve(definition)
+            definition, nullable = self.resolve(definition, property_name)
             if type_ := definition.get("type", None):
                 field = self.converter.lookup(type_)
                 fields[property_name] = field.from_json(
@@ -442,8 +442,9 @@ class Object(JSONField, DefinitionsHolder):
         rules = {
             keyword: params[keyword]
             for keyword in CONDITIONS - cls.ignore
-            if params.get(keyword)
+            if params.get(keyword) is not None  # `false` is a rule too
         }
-        if rules:
+        # Empty rules check nothing: no need to load `jsonschema` for them.
+        if any(rule not in ({}, []) for rule in rules.values()):
             node.conditions = cls.conditions_class(rules, node.definitions)
         return node

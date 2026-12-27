@@ -182,7 +182,11 @@ def get_messages(
             for name in names if name not in present
         ]
     else:
-        if error.validator in LENGTH_MESSAGES:
+        if error.validator is None:
+            # The rule is `false`. The message of `jsonschema` would display all
+            # the submitted data.
+            yield path, colander._('Invalid value')
+        elif error.validator in LENGTH_MESSAGES:
             message, key = LENGTH_MESSAGES[error.validator]
             yield path, colander._(message, mapping={key: expected})
         else:

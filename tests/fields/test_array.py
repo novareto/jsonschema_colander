@@ -192,3 +192,10 @@ def test_array_single_length(limits, valid, invalid):
     assert schema.deserialize(valid) == valid
     with pytest.raises(colander.Invalid):
         schema.deserialize(invalid)
+
+
+def test_items_defined_by_a_boolean():
+    with pytest.raises(NotImplementedError) as exc:
+        Array.from_json({"type": "array", "items": True}, name="names")
+    assert str(exc.value) == (
+        "'names.items' is defined by a boolean: a form needs a type.")
