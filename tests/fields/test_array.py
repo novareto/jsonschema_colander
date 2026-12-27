@@ -1,6 +1,6 @@
 import pytest
 import colander
-from jsonschema_colander.types import Array
+from jsonschema_colander.types import Array, Object
 
 
 def test_array_without_items():
@@ -134,3 +134,48 @@ def test_array_of_enum(type_, choices, valid, invalid):
     assert schema.deserialize([]) == []
     with pytest.raises(colander.Invalid):
         schema.deserialize(invalid)
+
+
+def test_array_max_len():
+    schema = Array.from_json({
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 3,
+        "items": {"type": "string"}
+    }, name='test')()
+    assert (schema.min_len, schema.max_len) == (1, 3)
+
+
+def test_array_items_config():
+    """Each array has its own configuration for its items."""
+    items = {
+        "type": "object",
+        "properties": {"a": {"type": "string"}, "b": {"type": "string"}}
+    }
+    schema = Object.from_json({
+        "type": "object",
+        "properties": {
+            "first": {"type": "array", "items": items},
+            "second": {"type": "array", "items": items},
+        }
+    }, name='', config={"first.items": {"exclude": ["a"]}})()
+
+    def names(array):
+        return [child.name for child in schema[array].children[0]]
+
+    assert names("first") == ["b"]
+    assert names("second") == ["a", "b"]
+
+
+def test_readonly_array_items():
+    """The value of a readonly item cannot be found by its path."""
+    schema = Object.from_json({
+        "type": "object",
+        "properties": {
+            "rows": {"type": "array", "items": {
+                "type": "object", "properties": {"a": {"type": "string"}}
+            }}
+        }
+    }, name='', config={"readonly": True})()
+    schema = schema.bind(data={"rows": [{"a": "1"}]})
+    assert schema.deserialize({"rows": [{}]}) == {"rows": [{"a": None}]}

@@ -37,7 +37,8 @@ class Path(str):
             if data := kw.get('data'):
                 try:
                     return self.resolve(data)
-                except KeyError:
+                except (KeyError, TypeError):
+                    # TypeError: the path goes through the items of a list.
                     return None
         return deferred_missing
 
@@ -77,6 +78,10 @@ class JSONField(abc.ABC):
     parent: t.Optional['JSONField'] = None
     factory: t.Optional[t.Callable] = None
     config: t.Optional[t.Mapping] = None
+
+    # The `$ref`s followed to create the child being built.
+    # See `resolve`: this is how recursive definitions are detected.
+    expanding: t.Sequence[str] = ()
 
     def __init__(self,
                  type: str,
@@ -119,10 +124,44 @@ class JSONField(abc.ABC):
         self.parent = parent
 
     def get_definitions(self, node):
+        """Definitions of the closest holder, going up from the given node.
+        """
         while node is not None:
             if isinstance(node, DefinitionsHolder):
-                return node.definitions
+                return node.definitions or {}
+            node = node.parent
         return {}
+
+    def resolve(self, definition: t.Mapping) -> t.Mapping:
+        """Follows the `$ref` of a child definition, until there is none left.
+
+        Keywords next to the `$ref`, such as a title, win over the ones of
+        the referenced definition.
+        """
+        # A definition that is already being expanded higher in the tree
+        # contains itself: the form would be infinite.
+        followed = []
+        above = set()
+        ancestor = self.parent
+        while ancestor is not None:
+            above.update(ancestor.expanding)
+            ancestor = ancestor.parent
+
+        definitions = self.get_definitions(self)
+        while ref := definition.get('$ref'):
+            if ref in above or ref in followed:
+                raise NotImplementedError(f'Recursive reference: {ref}.')
+            followed.append(ref)
+            if not definitions:
+                raise NotImplementedError('Missing definitions.')
+            name = ref.split('/')[-1]
+            if name not in definitions:
+                raise NotImplementedError(f'Unknown reference: {ref}.')
+            siblings = {k: v for k, v in definition.items() if k != '$ref'}
+            definition = {**definitions[name], **siblings}
+
+        self.expanding = followed
+        return definition
 
     def get_options(self):
         if not self.required:
@@ -152,6 +191,11 @@ class JSONField(abc.ABC):
         """
         pass
 
+    def create_type(self, factory):
+        """Instantiates the colander type returned by `get_factory`.
+        """
+        return factory()
+
     def get_widget(self, factory, options):
         if widget := default_widget_makers.get(factory):
             if isinstance(widget, colander.deferred):
@@ -165,7 +209,8 @@ class JSONField(abc.ABC):
         factory = self.get_factory()
         options = self.get_options()
         widget = self.get_widget(factory, options)
-        return colander.SchemaNode(factory(), widget=widget, **options)
+        return colander.SchemaNode(
+            self.create_type(factory), widget=widget, **options)
 
     @classmethod
     def extract(cls, params: dict, available: set) -> t.Tuple[t.List, t.Dict]:
