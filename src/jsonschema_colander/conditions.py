@@ -147,9 +147,9 @@ def to_json(value):
 # Reporting the errors
 # --------------------
 
-def get_messages(error):
+def get_messages(error, required):
     """Yields the path and the message of each field concerned by an error
-    of the `jsonschema` library.
+    of the `jsonschema` library. `required` is the message of missing fields.
     """
     path = tuple(error.absolute_path)
     present = error.instance
@@ -171,7 +171,7 @@ def get_messages(error):
         return
 
     for name in missing:
-        yield (*path, name), colander._('Required')
+        yield (*path, name), required
 
 
 def report(error, path, message):
@@ -213,7 +213,12 @@ def report(error, path, message):
 
 class Conditions:
     """The rules of an object, ready to be checked.
+
+    To change the messages, inherit from this class, and set the result as the
+    `conditions_class` of a subclass of `Object`.
     """
+
+    required_message = colander._('Required')
 
     def __init__(self, rules, definitions=None):
         # Imported here because it is slow to load, and most of the memory
@@ -231,5 +236,5 @@ class Conditions:
         """Completes `error`, a `colander.Invalid`, with the broken rules.
         """
         for broken in self.validator.iter_errors(to_json(value)):
-            for path, message in get_messages(broken):
+            for path, message in get_messages(broken, self.required_message):
                 report(error, path, message)

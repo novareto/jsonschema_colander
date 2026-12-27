@@ -32,9 +32,9 @@ def valid_values(node, cstruct):
         values = {}
         for child in node.children:
             value = cstruct.get(child.name, colander.null)
-            if isinstance(child.typ, colander.Mapping) \
+            if getattr(child.typ, 'optional', False) \
                     and is_blank(child, value):
-                continue  # an object left blank is a missing one
+                continue  # an optional object left blank is a missing one
             values[child.name] = valid_values(child, value)
         return values
     if isinstance(node.typ, colander.Sequence) \
@@ -46,8 +46,11 @@ def valid_values(node, cstruct):
         return colander.null
 
 
-class FormMapping(colander.Mapping):
-    """A form always submits all its fields, even the ones left blank.
+class Mapping(colander.Mapping):
+    """The name has to stay `Mapping`: templates look at the name of the type
+    to recognize the objects, with `field.typ.__class__.__name__`.
+
+    A form always submits all its fields, even the ones left blank.
 
     An optional object is therefore never absent from the submitted data.
     When it is left blank, its required fields must not block the form: the

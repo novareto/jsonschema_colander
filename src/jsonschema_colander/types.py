@@ -6,7 +6,7 @@ from .meta import JSONField, DefinitionsHolder, READONLY_WIDGET
 from .validators import NumberRange, MultipleOf, Enum, EnumItems, UniqueItems
 from .conditions import Conditions, KEYWORDS as CONDITIONS
 from .variants import get_choices
-from .mapping import FormMapping
+from . import mapping
 from .converter import converter
 
 
@@ -333,6 +333,12 @@ class Object(JSONField, DefinitionsHolder):
     fields: Optional[Dict[str, JSONField]] = None
     definitions: Optional[Dict] = None
     conditions: Optional[Conditions] = None
+    conditions_class: ClassVar[Type[Conditions]] = Conditions
+
+    # Whether an optional object can be left blank despite its required fields.
+    # A subclass may refuse it, if its schemas do not list all the objects that
+    # have to be filled as `required`.
+    can_be_blank: ClassVar[bool] = True
 
     def get_factory(self):
         if self.factory is not None:
@@ -347,10 +353,14 @@ class Object(JSONField, DefinitionsHolder):
         )
         if type(node.typ) is colander.Mapping:
             # A custom factory may come with a type of its own: we keep it.
-            node.typ = FormMapping(
+            node.typ = mapping.Mapping(
                 unknown=node.typ.unknown,
                 # The form itself and the rows of an array have to be filled.
-                optional=not self.required and isinstance(self.parent, Object),
+                optional=(
+                    self.can_be_blank
+                    and not self.required
+                    and isinstance(self.parent, Object)
+                ),
                 conditions=self.conditions,
             )
         return node
@@ -408,5 +418,5 @@ class Object(JSONField, DefinitionsHolder):
             if params.get(keyword)
         }
         if rules:
-            node.conditions = Conditions(rules, node.definitions)
+            node.conditions = cls.conditions_class(rules, node.definitions)
         return node

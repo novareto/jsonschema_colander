@@ -4,6 +4,7 @@ import colander
 import pytest
 import subprocess
 import sys
+from jsonschema_colander.conditions import Conditions
 from jsonschema_colander.types import Object
 
 
@@ -265,3 +266,20 @@ def test_unchecked_box_is_an_answer():
     )
     assert get_errors(schema, {"agree": "false", "name": ""}) == {
         "reason": "Required", "name": "Required"}
+
+
+def test_custom_message():
+
+    class GermanConditions(Conditions):
+        required_message = "Pflichtangabe"
+
+    class GermanObject(Object):
+        conditions_class = GermanConditions
+
+    schema = GermanObject.from_json({
+        "type": "object",
+        "properties": {"status": STRING, "partner": STRING},
+        **MARRIED
+    }, name='')()
+    assert get_errors(schema, {"status": "married"}) == {
+        "partner": "Pflichtangabe"}

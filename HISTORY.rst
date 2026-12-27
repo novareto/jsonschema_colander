@@ -14,7 +14,9 @@ History
   - ``const``, ``uniqueItems`` and ``readOnly`` are supported
   - ``$defs`` is supported. A ``$ref`` can have a title, or lead to another
     ``$ref``. Recursions are reported
-  - An optional object left blank no longer blocks the form
+  - An optional object left blank no longer blocks the form. A subclass of
+    ``Object`` can refuse it with ``can_be_blank = False``
+  - The messages of the rules can be changed with ``conditions_class``
   - The items of an array are configured with ``<array>.items``, it used to be
     ``items`` for all the arrays
   - ``minLength``, ``minItems``, ``maxLength`` and ``maxItems`` can be used on

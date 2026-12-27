@@ -72,9 +72,9 @@ class Enum:
         self.choices = tuple(choices)
 
     def matches(self, node, value):
+        if value in self.choices:
+            return True  # the usual case: no need to convert the choices
         for choice in self.choices:
-            if value == choice:
-                return True
             try:
                 if value == node.typ.deserialize(node, choice):
                     return True

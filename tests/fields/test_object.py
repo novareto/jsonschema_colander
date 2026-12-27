@@ -1,6 +1,6 @@
 import pytest
 import colander
-from jsonschema_colander.types import Object
+from jsonschema_colander.types import Object, String
 
 
 def test_object():
@@ -259,3 +259,36 @@ def test_recursive_ref():
     config = {"root": {"exclude": ["children"]}}
     schema = Object.from_json(TREE, name='', config=config)()
     assert [child.name for child in schema["root"]] == ["label"]
+
+
+def test_type_name():
+    """Templates recognize the objects by the name of their type."""
+    schema = Object.from_json(PERSON, name='')()
+    assert type(schema.typ).__name__ == "Mapping"
+    assert type(schema["partner"].typ).__name__ == "Mapping"
+
+
+def test_subclass_refuses_blank_objects():
+
+    class Strict(Object):
+        can_be_blank = False
+
+        def set_fields(self, properties, requirements):
+            self.fields = {
+                name: Strict.from_json(definition, name=name, parent=self)
+                if definition["type"] == "object"
+                else String.from_json(definition, name=name, parent=self)
+                for name, definition in properties.items()
+            }
+
+    schema = Strict.from_json({
+        "type": "object",
+        "properties": {
+            "step": {
+                "type": "object",
+                "properties": {"name": {"type": "string"}},
+            }
+        }
+    }, name='')()
+    assert schema.typ.optional is False
+    assert schema["step"].typ.optional is False
