@@ -1,0 +1,63 @@
+{
+    "description": "A list of texts, and a list of objects defined in `$defs`.",
+    "source": "https://json-schema.org/learn/miscellaneous-examples#arrays-of-things",
+    "schema": {
+        "$id": "https://example.com/arrays.schema.json",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "Arrays of strings and objects",
+        "title": "Arrays",
+        "type": "object",
+        "properties": {
+            "fruits": {"type": "array", "items": {"type": "string"}},
+            "vegetables": {"type": "array", "items": {"$ref": "#/$defs/veggie"}}
+        },
+        "$defs": {
+            "veggie": {
+                "type": "object",
+                "required": ["veggieName", "veggieLike"],
+                "properties": {
+                    "veggieName": {
+                        "type": "string",
+                        "description": "The name of the vegetable."
+                    },
+                    "veggieLike": {
+                        "type": "boolean",
+                        "description": "Do I like this vegetable?"
+                    }
+                }
+            }
+        }
+    },
+    "default": {},
+    "valid": [
+        {
+            "submitted": {
+                "fruits": ["apple", "orange", "pear"],
+                "vegetables": [
+                    {"veggieName": "potato", "veggieLike": "true"},
+                    {"veggieName": "broccoli", "veggieLike": "false"}
+                ]
+            },
+            "result": {
+                "fruits": ["apple", "orange", "pear"],
+                "vegetables": [
+                    {"veggieName": "potato", "veggieLike": true},
+                    {"veggieName": "broccoli", "veggieLike": false}
+                ]
+            }
+        },
+        {"submitted": {"fruits": [], "vegetables": []}}
+    ],
+    "invalid": [
+        {
+            "submitted": {
+                "fruits": ["apple"],
+                "vegetables": [
+                    {"veggieName": "potato", "veggieLike": "true"},
+                    {"veggieName": "", "veggieLike": "false"}
+                ]
+            },
+            "errors": {"vegetables.1.veggieName": "Required"}
+        }
+    ]
+}

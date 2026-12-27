@@ -1,0 +1,89 @@
+{
+    "description": "A date and an amount, both optional.",
+    "source": "https://json-schema.org/learn/json-schema-examples#job-posting",
+    "schema": {
+        "$id": "https://example.com/job-posting.schema.json",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "A representation of a job posting",
+        "type": "object",
+        "required": ["title", "company", "location", "description"],
+        "properties": {
+            "title": {"type": "string"},
+            "company": {"type": "string"},
+            "location": {"type": "string"},
+            "description": {"type": "string"},
+            "employmentType": {"type": "string"},
+            "salary": {"type": "number", "minimum": 0},
+            "applicationDeadline": {"type": "string", "format": "date"}
+        }
+    },
+    "default": {},
+    "valid": [
+        {
+            "submitted": {
+                "title": "Software Engineer",
+                "company": "Tech Solutions Inc.",
+                "location": "Cityville",
+                "description": "Join our team as a software engineer...",
+                "employmentType": "Full-time",
+                "salary": "80000",
+                "applicationDeadline": "2023-09-15"
+            },
+            "result": {
+                "title": "Software Engineer",
+                "company": "Tech Solutions Inc.",
+                "location": "Cityville",
+                "description": "Join our team as a software engineer...",
+                "employmentType": "Full-time",
+                "salary": 80000.0,
+                "applicationDeadline": "2023-09-15"
+            }
+        },
+        {
+            "submitted": {
+                "title": "Software Engineer",
+                "company": "Tech Solutions Inc.",
+                "location": "Cityville",
+                "description": "Join our team as a software engineer...",
+                "employmentType": "",
+                "salary": "",
+                "applicationDeadline": ""
+            },
+            "result": {
+                "title": "Software Engineer",
+                "company": "Tech Solutions Inc.",
+                "location": "Cityville",
+                "description": "Join our team as a software engineer..."
+            }
+        }
+    ],
+    "invalid": [
+        {
+            "submitted": {
+                "title": "Software Engineer",
+                "company": "Tech Solutions Inc.",
+                "location": "Cityville",
+                "description": "Join our team as a software engineer...",
+                "salary": "a lot",
+                "applicationDeadline": "soon"
+            },
+            "errors": {
+                "salary": "\"a lot\" is not a number",
+                "applicationDeadline": "Invalid date"
+            }
+        },
+        {
+            "submitted": {
+                "title": "Software Engineer",
+                "company": "",
+                "location": "Cityville",
+                "description": "Join our team as a software engineer...",
+                "salary": "-1"
+            },
+            "errors": {
+                "company": "Required",
+                "salary": "-1.0 is less than minimum value 0"
+            }
+        }
+    ]
+}

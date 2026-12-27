@@ -1,0 +1,22 @@
+{
+    "description": "The fields depend on the type of device: a form has a fixed structure.",
+    "source": "https://json-schema.org/learn/json-schema-examples#device-type",
+    "schema": {
+        "$id": "https://example.com/device.schema.json",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {"deviceType": {"type": "string"}},
+        "required": ["deviceType"],
+        "oneOf": [
+            {
+                "properties": {"deviceType": {"const": "smartphone"}},
+                "$ref": "https://example.com/smartphone.schema.json"
+            },
+            {
+                "properties": {"deviceType": {"const": "laptop"}},
+                "$ref": "https://example.com/laptop.schema.json"
+            }
+        ]
+    },
+    "error": "Unsupported attributes: {'oneOf'} for <class 'jsonschema_colander.types.Object'>."
+}

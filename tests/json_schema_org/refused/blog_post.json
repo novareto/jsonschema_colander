@@ -1,0 +1,19 @@
+{
+    "description": "The author is defined in another document.",
+    "source": "https://json-schema.org/learn/json-schema-examples#blog-post",
+    "schema": {
+        "$id": "https://example.com/blog-post.schema.json",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "A representation of a blog post",
+        "type": "object",
+        "required": ["title", "content", "author"],
+        "properties": {
+            "title": {"type": "string"},
+            "content": {"type": "string"},
+            "publishedDate": {"type": "string", "format": "date-time"},
+            "author": {"$ref": "https://example.com/user-profile.schema.json"},
+            "tags": {"type": "array", "items": {"type": "string"}}
+        }
+    },
+    "error": "Unsupported reference: https://example.com/user-profile.schema.json. It has to lead to the definitions of the schema."
+}

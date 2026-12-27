@@ -1,5 +1,8 @@
 """Runs the cases of the `cases` folder: one JSON file is one form.
 
+The ones of `json_schema_org/accepted` are run too. Their schemas are published
+on json-schema.org, see their `source`, under the license of their folder.
+
 To add a case, add a file. No python is needed:
 
     {
@@ -15,6 +18,9 @@ To add a case, add a file. No python is needed:
   - `submitted` is what the browser sends: mostly strings, blank ones included.
   - `result` is what the application gets, written as JSON. It can be left out
     when it is the same as `submitted`.
+
+The schemas of `json_schema_org/refused` cannot be a form. Instead of documents,
+these files have the `error` that explains why.
 """
 import colander
 import datetime
@@ -25,10 +31,17 @@ import pytest
 from jsonschema_colander.types import Object
 
 
-CASES = {
-    path.stem: json.loads(path.read_text(encoding="utf-8"))
-    for path in sorted((pathlib.Path(__file__).parent / "cases").glob("*.json"))
-}
+def load(folder):
+    """The content of the JSON files of a folder, by name."""
+    return {
+        path.stem: json.loads(path.read_text(encoding="utf-8"))
+        for path in sorted((pathlib.Path(__file__).parent / folder).glob("*.json"))
+    }
+
+
+PUBLISHED = load("json_schema_org/accepted")
+REFUSED = load("json_schema_org/refused")
+CASES = {**load("cases"), **PUBLISHED}
 
 
 def documents(kind):
@@ -69,7 +82,8 @@ def without_empty(value):
 @pytest.mark.parametrize("case", CASES.values(), ids=CASES)
 def test_case_is_well_formed(case):
     """A typo in a file must not go unnoticed."""
-    assert set(case) == {"description", "schema", "default", "valid", "invalid"}
+    assert set(case) - {"source"} == {
+        "description", "schema", "default", "valid", "invalid"}
     assert case["valid"] and case["invalid"]
     for document in case["valid"]:
         assert "submitted" in document
@@ -101,3 +115,19 @@ def test_invalid(schema, document):
     with pytest.raises(colander.Invalid) as exc:
         make_form(schema).deserialize(document["submitted"])
     assert exc.value.asdict() == document["errors"]
+
+
+def test_no_file_is_lost():
+    """Two files with the same name, or a folder that is not found."""
+    assert PUBLISHED and REFUSED
+    assert not set(load("cases")) & set(PUBLISHED)
+
+
+@pytest.mark.parametrize("case", REFUSED.values(), ids=REFUSED)
+def test_refused(case):
+    """The schema is valid, but it cannot be a form: the error tells why."""
+    assert set(case) == {"description", "source", "schema", "error"}
+    jsonschema.Draft202012Validator.check_schema(case["schema"])
+    with pytest.raises(NotImplementedError) as exc:
+        make_form(case["schema"])
+    assert str(exc.value) == case["error"]

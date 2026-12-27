@@ -1,0 +1,49 @@
+{
+    "description": "The length of the number depends on the box. JSON Schema accepts a missing number. In a form it is submitted blank, which is shorter than the minimum: it is required.",
+    "source": "https://json-schema.org/learn/miscellaneous-examples#conditional-validation-with-if-else",
+    "schema": {
+        "$id": "https://example.com/conditional-validation-if-else.schema.json",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "Conditional Validation with If-Else",
+        "type": "object",
+        "properties": {
+            "isMember": {"type": "boolean"},
+            "membershipNumber": {"type": "string"}
+        },
+        "required": ["isMember"],
+        "if": {"properties": {"isMember": {"const": true}}},
+        "then": {
+            "properties": {
+                "membershipNumber": {"type": "string", "minLength": 10, "maxLength": 10}
+            }
+        },
+        "else": {
+            "properties": {"membershipNumber": {"type": "string", "minLength": 15}}
+        }
+    },
+    "default": {},
+    "valid": [
+        {
+            "submitted": {"isMember": "true", "membershipNumber": "1234567890"},
+            "result": {"isMember": true, "membershipNumber": "1234567890"}
+        },
+        {
+            "submitted": {"isMember": "false", "membershipNumber": "GUEST1234567890"},
+            "result": {"isMember": false, "membershipNumber": "GUEST1234567890"}
+        }
+    ],
+    "invalid": [
+        {
+            "submitted": {"isMember": "true", "membershipNumber": "GUEST1234567890"},
+            "errors": {"membershipNumber": "Longer than maximum length 10"}
+        },
+        {
+            "submitted": {"isMember": "false", "membershipNumber": "1234567890"},
+            "errors": {"membershipNumber": "Shorter than minimum length 15"}
+        },
+        {
+            "submitted": {"isMember": "true", "membershipNumber": ""},
+            "errors": {"membershipNumber": "Required"}
+        }
+    ]
+}

@@ -1,0 +1,42 @@
+{
+    "description": "Answering 'foo' requires the count, with a higher minimum. A box is always submitted: left unchecked, it is false, which is an answer.",
+    "source": "https://json-schema.org/learn/miscellaneous-examples#conditional-validation-with-dependentschemas",
+    "schema": {
+        "$id": "https://example.com/conditional-validation-dependentSchemas.schema.json",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "Conditional Validation with dependentSchemas",
+        "type": "object",
+        "properties": {
+            "foo": {"type": "boolean"},
+            "propertiesCount": {"type": "integer", "minimum": 0}
+        },
+        "dependentSchemas": {
+            "foo": {
+                "required": ["propertiesCount"],
+                "properties": {"propertiesCount": {"minimum": 7}}
+            }
+        }
+    },
+    "default": {},
+    "valid": [
+        {
+            "submitted": {"foo": "true", "propertiesCount": "10"},
+            "result": {"foo": true, "propertiesCount": 10}
+        },
+        {"submitted": {"propertiesCount": "5"}, "result": {"propertiesCount": 5}}
+    ],
+    "invalid": [
+        {
+            "submitted": {"foo": "true", "propertiesCount": "5"},
+            "errors": {"propertiesCount": "5 is less than the minimum of 7"}
+        },
+        {
+            "submitted": {"foo": "false", "propertiesCount": ""},
+            "errors": {"propertiesCount": "Required"}
+        },
+        {
+            "submitted": {"foo": "true", "propertiesCount": "-1"},
+            "errors": {"propertiesCount": "-1 is less than minimum value 0"}
+        }
+    ]
+}

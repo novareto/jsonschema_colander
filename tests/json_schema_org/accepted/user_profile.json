@@ -1,0 +1,75 @@
+{
+    "description": "An email address, a number and a list of texts.",
+    "source": "https://json-schema.org/learn/json-schema-examples#user-profile",
+    "schema": {
+        "$id": "https://example.com/user-profile.schema.json",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "A representation of a user profile",
+        "type": "object",
+        "required": ["username", "email"],
+        "properties": {
+            "username": {"type": "string"},
+            "email": {"type": "string", "format": "email"},
+            "fullName": {"type": "string"},
+            "age": {"type": "integer", "minimum": 0},
+            "location": {"type": "string"},
+            "interests": {"type": "array", "items": {"type": "string"}}
+        }
+    },
+    "default": {},
+    "valid": [
+        {
+            "submitted": {
+                "username": "user123",
+                "email": "user@example.com",
+                "fullName": "John Doe",
+                "location": "Cityville",
+                "interests": ["Travel", "Technology"],
+                "age": "30"
+            },
+            "result": {
+                "username": "user123",
+                "email": "user@example.com",
+                "fullName": "John Doe",
+                "location": "Cityville",
+                "interests": ["Travel", "Technology"],
+                "age": 30
+            }
+        },
+        {
+            "submitted": {
+                "username": "user123",
+                "email": "user@example.com",
+                "fullName": "",
+                "age": "",
+                "location": "",
+                "interests": []
+            },
+            "result": {
+                "username": "user123",
+                "email": "user@example.com",
+                "interests": []
+            }
+        }
+    ],
+    "invalid": [
+        {
+            "submitted": {
+                "username": "user123",
+                "email": "user at example.com",
+                "fullName": "John Doe",
+                "location": "Cityville",
+                "interests": ["Travel", "Technology"],
+                "age": "-1"
+            },
+            "errors": {
+                "email": "Invalid email address",
+                "age": "-1 is less than minimum value 0"
+            }
+        },
+        {
+            "submitted": {"username": "", "email": ""},
+            "errors": {"username": "Required", "email": "Required"}
+        }
+    ]
+}
