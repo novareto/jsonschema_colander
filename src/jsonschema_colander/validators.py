@@ -59,3 +59,45 @@ class MultipleOf:
                 node,
                 f"Wert muss ein Vielfaches von {self.multiple_of} sein",
             )
+
+
+class Enum:
+    """Succeeds if the value is one of the choices.
+
+    Choices are JSON values, while the node may hold a python type, such as
+    a date. They go through the type of the node before being compared.
+    """
+
+    def __init__(self, choices):
+        self.choices = tuple(choices)
+
+    def matches(self, node, value):
+        for choice in self.choices:
+            if value == choice:
+                return True
+            try:
+                if value == node.typ.deserialize(node, choice):
+                    return True
+            except colander.Invalid:
+                continue
+        return False
+
+    def __call__(self, node, value):
+        if not self.matches(node, value):
+            colander.OneOf(self.choices)(node, value)
+
+
+class EnumItems:
+    """Succeeds if every item of the list is one of the choices.
+
+    `colander.List` does not convert its items and the forms submit strings,
+    so the comparison is done on strings.
+    """
+
+    def __init__(self, choices):
+        self.choices = tuple(choices)
+
+    def __call__(self, node, value):
+        validate = colander.OneOf([str(choice) for choice in self.choices])
+        for item in value:
+            validate(node, str(item))

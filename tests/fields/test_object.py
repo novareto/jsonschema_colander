@@ -110,3 +110,152 @@ def test_ref_object():
     assert devices.label == 'Devices'
     assert devices.name == 'devices'
     assert not devices.required
+
+
+DEPENDENT = {
+    "type": "object",
+    "properties": {
+        "card": {"type": "string"},
+        "address": {"type": "string"},
+        "phone": {"type": "string"},
+    },
+    "dependentRequired": {"card": ["address", "phone"]},
+}
+
+
+def test_dependent_required():
+    schema = Object.from_json(DEPENDENT, name='')()
+
+    full = {"card": "1", "address": "A", "phone": "2"}
+    assert schema.deserialize(full) == full
+    assert schema.deserialize({"address": "A"}) == {"address": "A"}
+    # an empty input does not trigger the rule
+    assert schema.deserialize({"card": ""}) == {}
+
+    with pytest.raises(colander.Invalid) as exc:
+        schema.deserialize({"card": "1", "address": ""})
+    assert exc.value.asdict() == {
+        "address": "Required", "phone": "Required"}
+
+
+def test_dependent_required_nested():
+    schema = Object.from_json({
+        "type": "object",
+        "properties": {"payment": DEPENDENT}
+    }, name='')()
+    with pytest.raises(colander.Invalid) as exc:
+        schema.deserialize({"payment": {"card": "1", "phone": "2"}})
+    assert exc.value.asdict() == {"payment.address": "Required"}
+
+
+def test_dependent_required_excluded_field():
+    schema = Object.from_json(
+        DEPENDENT, name='', config={"": {"exclude": ["phone"]}})()
+    schema.deserialize({"card": "1", "address": "A"})
+
+
+def test_dependent_required_ignored_by_subclass():
+    """A subclass can enforce the keyword in its own way."""
+
+    class Custom(Object):
+        ignore = Object.ignore | {"dependentRequired"}
+
+    schema = Custom.from_json(DEPENDENT, name='')()
+    assert schema.deserialize({"card": "1"}) == {"card": "1"}
+
+
+PERSON = {
+    "type": "object",
+    "properties": {
+        "partner": {
+            "type": "object",
+            "properties": {
+                "name": {"type": "string"},
+                "age": {"type": "integer"},
+                "resident": {"type": "boolean"},
+            },
+            "required": ["name"],
+        }
+    },
+}
+
+
+def test_optional_object_left_blank():
+    schema = Object.from_json(PERSON, name='')()
+
+    # what a form submits when nothing is filled in
+    blank = {"partner": {"name": "", "age": "", "resident": "false"}}
+    assert schema.deserialize(blank) == {}
+
+    with pytest.raises(colander.Invalid) as exc:
+        schema.deserialize({"partner": {"name": "", "age": "3"}})
+    assert exc.value.asdict() == {"partner.name": "Required"}
+
+
+def test_required_object_left_blank():
+    schema = Object.from_json({**PERSON, "required": ["partner"]}, name='')()
+    with pytest.raises(colander.Invalid) as exc:
+        schema.deserialize({"partner": {"name": ""}})
+    assert exc.value.asdict() == {"partner.name": "Required"}
+
+
+def test_blank_form():
+    """The form itself is not an optional object."""
+    schema = Object.from_json(PERSON["properties"]["partner"], name='')()
+    with pytest.raises(colander.Invalid):
+        schema.deserialize({"name": ""})
+
+
+def test_ref_siblings_and_chain():
+    field = Object.from_json({
+        "type": "object",
+        "properties": {
+            "home": {"$ref": "#/definitions/Address", "title": "Home"},
+            "work": {"$ref": "#/definitions/Address"},
+        },
+        "definitions": {
+            "Address": {"$ref": "#/definitions/Text"},
+            "Text": {"type": "string", "title": "Text"},
+        }
+    }, name='')
+    assert field.fields["home"].label == "Home"
+    assert field.fields["work"].label == "Text"
+
+
+def test_unknown_ref():
+    with pytest.raises(NotImplementedError) as exc:
+        Object.from_json({
+            "type": "object",
+            "properties": {"a": {"$ref": "#/definitions/B"}},
+            "definitions": {"A": {"type": "string"}}
+        }, name='')
+    assert str(exc.value) == "Unknown reference: #/definitions/B."
+
+
+TREE = {
+    "type": "object",
+    "properties": {"root": {"$ref": "#/definitions/Node"}},
+    "definitions": {
+        "Node": {
+            "type": "object",
+            "properties": {
+                "label": {"type": "string"},
+                "children": {
+                    "type": "array",
+                    "items": {"$ref": "#/definitions/Node"}
+                }
+            }
+        }
+    }
+}
+
+
+def test_recursive_ref():
+    with pytest.raises(NotImplementedError) as exc:
+        Object.from_json(TREE, name='')
+    assert str(exc.value) == "Recursive reference: #/definitions/Node."
+
+    # excluding the recursive field makes the form finite
+    config = {"root": {"exclude": ["children"]}}
+    schema = Object.from_json(TREE, name='', config=config)()
+    assert [child.name for child in schema["root"]] == ["label"]

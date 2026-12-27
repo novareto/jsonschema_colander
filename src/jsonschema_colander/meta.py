@@ -3,6 +3,7 @@ import colander
 from functools import cached_property
 from types import MappingProxyType
 import typing as t
+from .variants import unwrap_nullable
 
 try:
     from deform.schema import default_widget_makers
@@ -37,7 +38,8 @@ class Path(str):
             if data := kw.get('data'):
                 try:
                     return self.resolve(data)
-                except KeyError:
+                except (KeyError, TypeError):
+                    # TypeError: the path goes through the items of a list.
                     return None
         return deferred_missing
 
@@ -61,7 +63,7 @@ class DefinitionsHolder:
 class JSONField(abc.ABC):
     supported: t.ClassVar[set]
     ignore: t.ClassVar[set] = {
-        'name', 'type', 'title', 'description', 'anyOf', 'if', 'then', 'else'
+        'name', 'type', 'title', 'description', 'examples', '$comment'
     }
     allowed: t.ClassVar[set] = {'default'}
 
@@ -77,6 +79,10 @@ class JSONField(abc.ABC):
     parent: t.Optional['JSONField'] = None
     factory: t.Optional[t.Callable] = None
     config: t.Optional[t.Mapping] = None
+
+    # The `$ref`s followed to create the child being built.
+    # See `resolve`: this is how recursive definitions are detected.
+    expanding: t.Sequence[str] = ()
 
     def __init__(self,
                  type: str,
@@ -119,10 +125,48 @@ class JSONField(abc.ABC):
         self.parent = parent
 
     def get_definitions(self, node):
+        """Definitions of the closest holder, going up from the given node.
+        """
         while node is not None:
             if isinstance(node, DefinitionsHolder):
-                return node.definitions
+                return node.definitions or {}
+            node = node.parent
         return {}
+
+    def resolve(self, definition: t.Mapping) -> t.Tuple[t.Mapping, bool]:
+        """Follows the `$ref` of a child definition, until there is none left.
+        Returns the final definition, and whether it accepts null.
+
+        Keywords next to the `$ref`, such as a title, win over the ones of
+        the referenced definition.
+        """
+        # A definition that is already being expanded higher in the tree
+        # contains itself: the form would be infinite.
+        followed = []
+        above = set()
+        ancestor = self.parent
+        while ancestor is not None:
+            above.update(ancestor.expanding)
+            ancestor = ancestor.parent
+
+        definitions = self.get_definitions(self)
+        definition, nullable = unwrap_nullable(definition)
+        while ref := definition.get('$ref'):
+            if ref in above or ref in followed:
+                raise NotImplementedError(f'Recursive reference: {ref}.')
+            followed.append(ref)
+            if not definitions:
+                raise NotImplementedError('Missing definitions.')
+            name = ref.split('/')[-1]
+            if name not in definitions:
+                raise NotImplementedError(f'Unknown reference: {ref}.')
+            siblings = {k: v for k, v in definition.items() if k != '$ref'}
+            definition, null = unwrap_nullable(
+                {**definitions[name], **siblings})
+            nullable = nullable or null
+
+        self.expanding = followed
+        return definition, nullable
 
     def get_options(self):
         if not self.required:
@@ -152,6 +196,11 @@ class JSONField(abc.ABC):
         """
         pass
 
+    def create_type(self, factory):
+        """Instantiates the colander type returned by `get_factory`.
+        """
+        return factory()
+
     def get_widget(self, factory, options):
         if widget := default_widget_makers.get(factory):
             if isinstance(widget, colander.deferred):
@@ -165,7 +214,8 @@ class JSONField(abc.ABC):
         factory = self.get_factory()
         options = self.get_options()
         widget = self.get_widget(factory, options)
-        return colander.SchemaNode(factory(), widget=widget, **options)
+        return colander.SchemaNode(
+            self.create_type(factory), widget=widget, **options)
 
     @classmethod
     def extract(cls, params: dict, available: set) -> t.Tuple[t.List, t.Dict]:
@@ -181,7 +231,13 @@ class JSONField(abc.ABC):
             config: t.Optional[dict] = None,
             required: bool = False
     ):
+        params, _ = unwrap_nullable(params)
         available = set(params.keys())
+        if 'anyOf' in available - cls.ignore - cls.allowed:
+            raise NotImplementedError(
+                "'anyOf' is only supported to make a field nullable: "
+                "a form cannot have several structures."
+            )
         if illegal := ((available - cls.ignore) - cls.allowed):
             raise NotImplementedError(
                 f'Unsupported attributes: {illegal} for {cls}.')

@@ -3,7 +3,10 @@ import colander
 from functools import partial
 from typing import Optional, Dict, ClassVar, Type, Iterable, Mapping
 from .meta import JSONField, DefinitionsHolder, READONLY_WIDGET
-from .validators import NumberRange, MultipleOf
+from .validators import NumberRange, MultipleOf, Enum, EnumItems
+from .conditions import Conditions, KEYWORDS as CONDITIONS
+from .variants import get_choices
+from .mapping import FormMapping
 from .converter import converter
 
 
@@ -17,10 +20,29 @@ try:
     enum_widgets = {
         colander.String: deform.widget.SelectWidget,
         colander.List: deform.widget.CheckboxChoiceWidget,
+        colander.Integer: deform.widget.SelectWidget,
+        colander.Float: deform.widget.SelectWidget,
     }
 except ImportError:
     string_widgets = {}
     enum_widgets = {}
+
+
+def get_choices_widget(field: JSONField, factory):
+    """Widget of a field that has choices, or None if there is no such widget.
+    """
+    widget = enum_widgets.get(factory)
+    if widget is None or isinstance(widget, colander.deferred):
+        return widget
+
+    values = field.attributes["choices"]
+    if factory in (colander.Integer, colander.Float):
+        # The widget compares strings: 1 is "1" for an Integer, "1.0" for a Float.
+        values = [(factory().serialize(None, v), label) for v, label in values]
+    if factory is not colander.List and not field.required:
+        # Without a blank option, an optional field could not be left empty.
+        values = [("", ""), *values]
+    return widget(values=values, readonly=field.readonly)
 
 
 @converter.register("string")
@@ -30,6 +52,7 @@ class String(JSONField):
         "format",
         "pattern",
         "enum",
+        "oneOf",
         "minLength",
         "maxLength",
         "writeOnly",
@@ -64,10 +87,8 @@ class String(JSONField):
     def get_widget(self, factory, options):
         """Format superseedes classical node widget."""
         if "choices" in self.attributes:
-            if widget := enum_widgets.get(factory):
-                if isinstance(widget, colander.deferred):
-                    return widget
-                return widget(values=self.attributes["choices"], readonly=self.readonly)
+            if widget := get_choices_widget(self, factory):
+                return widget
         elif widget := self.widgets.get(self.format):
             if isinstance(widget, colander.deferred):
                 return widget
@@ -90,8 +111,9 @@ class String(JSONField):
             attributes["default"] = params.get("default")
         if "pattern" in available:
             validators.append(colander.Regex(params["pattern"]))
-        if "enum" in available:
-            attributes["choices"] = [(v, v) for v in params["enum"]]
+        if choices := get_choices(params):
+            attributes["choices"] = choices
+            validators.append(Enum([value for value, label in choices]))
         if "format" in available:
             format = attributes["format"] = params["format"]
             if format == "binary":
@@ -113,6 +135,7 @@ class Number(JSONField):
     supported = {"integer", "number"}
     allowed = {
         "enum",
+        "oneOf",
         "format",
         "minimum",
         "maximum",
@@ -129,12 +152,24 @@ class Number(JSONField):
             return colander.Integer
         return colander.Float
 
+    def create_type(self, factory):
+        if factory is colander.Integer:
+            # By default, colander truncates 1.5 to 1.
+            return factory(strict=True)
+        return super().create_type(factory)
+
+    def get_widget(self, factory, options):
+        if "choices" in self.attributes:
+            if widget := get_choices_widget(self, factory):
+                return widget
+        return super().get_widget(factory, options)
+
     @classmethod
     def extract(cls, params: Mapping, available: set):
         validators = []
         attributes = {}
-        if default := params.get("default"):
-            attributes["default"] = default
+        if "default" in available:
+            attributes["default"] = params["default"]
         if {"minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum"} & available:
             validators.append(
                 NumberRange(
@@ -146,8 +181,9 @@ class Number(JSONField):
             )
         if "multipleOf" in available:
             validators.append(MultipleOf(params["multipleOf"]))
-        if "enum" in available:
-            attributes["choices"] = [(v, v) for v in params["enum"]]
+        if choices := get_choices(params):
+            attributes["choices"] = choices
+            validators.append(Enum([value for value, label in choices]))
         return validators, attributes
 
 
@@ -190,10 +226,8 @@ class Array(JSONField):
 
     def get_widget(self, factory, options):
         if "choices" in self.attributes:
-            if widget := enum_widgets.get(factory):
-                if isinstance(widget, colander.deferred):
-                    return widget
-                return widget(values=self.attributes["choices"], readonly=self.readonly)
+            if widget := get_choices_widget(self, factory):
+                return widget
         return super().get_widget(factory, options)
 
     def __call__(self):
@@ -218,7 +252,7 @@ class Array(JSONField):
                 )
             )
             attributes["min_len"] = params.get("minItems", 0)
-            if "maxLength" in params:
+            if "maxItems" in params:
                 attributes["max_len"] = params.get("maxItems")
         if "default" in available:
             attributes["default"] = params["default"]
@@ -229,21 +263,19 @@ class Array(JSONField):
             self.subfield = None
             return
 
-        if ref := items.get("$ref"):
-            definitions = self.get_definitions(self.parent)
-            if not definitions:
-                raise NotImplementedError("Missing definitions.")
-            items = definitions[ref.split("/")[-1]]
-
-        if "enum" in items:
-            self.attributes["choices"] = [(v, v) for v in items["enum"]]
+        items, _ = self.resolve(items)
+        if choices := get_choices(items):
+            self.attributes["choices"] = choices
+            self.validators.append(EnumItems([value for value, label in choices]))
         else:
             subtype = items["type"]
             self.subfield = converter.lookup(subtype).from_json(
                 items,
                 name="items",
                 required=False,
-                parent=self.parent,
+                # The path of the items is "<array>.items": each array has
+                # its own configuration.
+                parent=self,
                 config=self.config,
             )
             self.subfield.label = "Eintrag"
@@ -251,7 +283,6 @@ class Array(JSONField):
     @classmethod
     def from_json(cls, params: Mapping, **kwargs):
         node = super().from_json(params, **kwargs)
-        inherited = node.get_definitions(node.parent)
         node.set_items(params.get("items"))
         return node
 
@@ -265,10 +296,11 @@ class Object(JSONField, DefinitionsHolder):
         "$comment",
     }
     supported = {"object"}
-    allowed = {"required", "properties", "definitions", "dependentRequired"}
+    allowed = {"required", "properties", "definitions", "$defs"} | CONDITIONS
 
     fields: Optional[Dict[str, JSONField]] = None
     definitions: Optional[Dict] = None
+    conditions: Optional[Conditions] = None
 
     def get_factory(self):
         if self.factory is not None:
@@ -278,9 +310,18 @@ class Object(JSONField, DefinitionsHolder):
     def __call__(self, **kwargs):
         options = self.get_options()
         factory = self.get_factory()
-        return factory(
+        node = factory(
             *[subfield() for subfield in self.fields.values()], **(options | kwargs)
         )
+        if type(node.typ) is colander.Mapping:
+            # A custom factory may come with a type of its own: we keep it.
+            node.typ = FormMapping(
+                unknown=node.typ.unknown,
+                # The form itself and the rows of an array have to be filled.
+                optional=not self.required and isinstance(self.parent, Object),
+                conditions=self.conditions,
+            )
+        return node
 
     def set_fields(self, properties, requirements):
         fields = {}
@@ -293,18 +334,21 @@ class Object(JSONField, DefinitionsHolder):
         for property_name, definition in properties.items():
             if property_name not in include:
                 continue
-            if ref := definition.get("$ref"):
-                if not self.definitions:
-                    raise NotImplementedError("Missing definitions.")
-                definition = self.definitions[ref.split("/")[-1]]
+            definition, nullable = self.resolve(definition)
             if type_ := definition.get("type", None):
                 field = converter.lookup(type_)
                 fields[property_name] = field.from_json(
                     definition,
                     name=property_name,
-                    required=property_name in requirements,
+                    # Null is submitted as a blank input.
+                    required=property_name in requirements and not nullable,
                     parent=self,
                     config=self.config,
+                )
+            elif "anyOf" in definition or "oneOf" in definition:
+                raise NotImplementedError(
+                    f"Property {property_name} has several structures: "
+                    "this is not possible in a form."
                 )
             else:
                 raise NotImplementedError(
@@ -316,9 +360,21 @@ class Object(JSONField, DefinitionsHolder):
     def from_json(cls, params: Mapping, **kwargs):
         node = super().from_json(params, **kwargs)
         inherited = node.get_definitions(node.parent)
-        node.definitions = inherited | params.get("definitions", {})
+        node.definitions = (
+            inherited
+            | params.get("definitions", {})
+            | params.get("$defs", {})  # the current name of `definitions`
+        )
         node.set_fields(
             params.get("properties", {}),
             params.get("required", []),
         )
+        # A subclass that enforces a keyword itself lists it in `ignore`.
+        rules = {
+            keyword: params[keyword]
+            for keyword in CONDITIONS - cls.ignore
+            if params.get(keyword)
+        }
+        if rules:
+            node.conditions = Conditions(rules, node.definitions)
         return node

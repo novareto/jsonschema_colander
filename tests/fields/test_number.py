@@ -93,3 +93,36 @@ def test_exclusive_minmax():
         'test': '15 is greater than maximum value 15'}
 
     assert schema.deserialize(10) == 10
+
+
+@pytest.mark.parametrize('type_', ['integer', 'number'])
+def test_enum(type_):
+    schema = Number.from_json({
+        "type": type_,
+        "enum": [1, 2]
+    }, name='test', required=True)()
+
+    # forms submit strings
+    assert schema.deserialize('2') == 2
+    with pytest.raises(colander.Invalid) as exc:
+        schema.deserialize('9')
+    assert 'is not one of 1, 2' in exc.value.asdict()['test']
+
+
+@pytest.mark.parametrize('type_', ['integer', 'number'])
+def test_zero_default(type_):
+    schema = Number.from_json({
+        "type": type_,
+        "default": 0
+    }, name='test')()
+    assert schema.default == 0
+    assert schema.serialize() in ('0', '0.0')
+
+
+def test_integer_is_not_truncated():
+    schema = Number.from_json(
+        {"type": "integer"}, name='test', required=True)()
+    assert schema.deserialize('3') == 3
+    assert schema.deserialize(3.0) == 3
+    with pytest.raises(colander.Invalid):
+        schema.deserialize(1.5)
