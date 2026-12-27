@@ -1,0 +1,59 @@
+{
+    "description": "Questions that depend on the previous answer. The most common rule: if A is X, then B is required.",
+    "schema": {
+        "type": "object",
+        "properties": {
+            "accident": {"type": "string", "enum": ["yes", "no"]},
+            "treated": {"type": "string", "enum": ["yes", "no"]},
+            "doctor": {"type": "string"}
+        },
+        "allOf": [
+            {
+                "if": {
+                    "properties": {"accident": {"const": "yes"}},
+                    "required": ["accident"]
+                },
+                "then": {"required": ["treated"]}
+            },
+            {
+                "if": {
+                    "properties": {"treated": {"const": "yes"}},
+                    "required": ["treated"]
+                },
+                "then": {
+                    "properties": {"doctor": {"minLength": 1}},
+                    "required": ["doctor"]
+                },
+                "else": {"properties": {"doctor": {"maxLength": 0}}}
+            }
+        ]
+    },
+    "default": {},
+    "valid": [
+        {
+            "submitted": {"accident": "", "treated": "", "doctor": ""},
+            "result": {}
+        },
+        {
+            "submitted": {"accident": "no", "treated": "", "doctor": ""},
+            "result": {"accident": "no"}
+        },
+        {
+            "submitted": {"accident": "yes", "treated": "yes", "doctor": "Dr. Kim"}
+        }
+    ],
+    "invalid": [
+        {
+            "submitted": {"accident": "yes", "treated": "", "doctor": ""},
+            "errors": {"treated": "Required"}
+        },
+        {
+            "submitted": {"accident": "yes", "treated": "yes", "doctor": " "},
+            "errors": {"doctor": "Required"}
+        },
+        {
+            "submitted": {"accident": "yes", "treated": "no", "doctor": "Dr. Kim"},
+            "errors": {"doctor": "Longer than maximum length 0"}
+        }
+    ]
+}

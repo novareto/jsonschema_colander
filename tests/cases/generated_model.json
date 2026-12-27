@@ -1,0 +1,64 @@
+{
+    "description": "A schema as written by a tool such as pydantic: shared definitions, and optional fields given as 'something or null'.",
+    "schema": {
+        "$defs": {
+            "Address": {
+                "type": "object",
+                "title": "Address",
+                "properties": {
+                    "street": {"type": "string"},
+                    "city": {"type": "string"}
+                },
+                "required": ["street", "city"]
+            }
+        },
+        "type": "object",
+        "properties": {
+            "home": {"$ref": "#/$defs/Address", "title": "Home"},
+            "work": {
+                "anyOf": [{"$ref": "#/$defs/Address"}, {"type": "null"}],
+                "default": null
+            },
+            "age": {"type": ["integer", "null"], "default": null}
+        },
+        "required": ["home"]
+    },
+    "default": {},
+    "valid": [
+        {
+            "submitted": {
+                "home": {"street": "Main street 1", "city": "Berlin"},
+                "work": {"street": "", "city": ""},
+                "age": ""
+            },
+            "result": {"home": {"street": "Main street 1", "city": "Berlin"}}
+        },
+        {
+            "submitted": {
+                "home": {"street": "Main street 1", "city": "Berlin"},
+                "work": {"street": "Side street 2", "city": "Hamburg"},
+                "age": "42"
+            },
+            "result": {
+                "home": {"street": "Main street 1", "city": "Berlin"},
+                "work": {"street": "Side street 2", "city": "Hamburg"},
+                "age": 42
+            }
+        }
+    ],
+    "invalid": [
+        {
+            "submitted": {
+                "home": {"street": "", "city": ""},
+                "work": {"street": "Side street 2", "city": ""},
+                "age": "old"
+            },
+            "errors": {
+                "home.street": "Required",
+                "home.city": "Required",
+                "work.city": "Required",
+                "age": "\"old\" is not a number"
+            }
+        }
+    ]
+}

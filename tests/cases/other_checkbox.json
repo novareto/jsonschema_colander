@@ -1,0 +1,54 @@
+{
+    "description": "Checking the 'other' box requires some details. Another rule requires at least one box.",
+    "schema": {
+        "type": "object",
+        "properties": {
+            "injured": {"type": "string", "enum": ["yes", "no"]},
+            "parts": {
+                "type": "array",
+                "items": {"type": "string", "enum": ["arm", "leg", "other"]}
+            },
+            "details": {"type": "string"}
+        },
+        "allOf": [
+            {
+                "if": {
+                    "properties": {"injured": {"const": "yes"}},
+                    "required": ["injured"]
+                },
+                "then": {"properties": {"parts": {"minItems": 1}}}
+            },
+            {
+                "if": {
+                    "properties": {"parts": {"contains": {"const": "other"}}},
+                    "required": ["parts"]
+                },
+                "then": {"required": ["details"]}
+            }
+        ]
+    },
+    "default": {},
+    "valid": [
+        {
+            "submitted": {"injured": "no", "parts": [], "details": ""},
+            "result": {"injured": "no", "parts": []}
+        },
+        {
+            "submitted": {"injured": "yes", "parts": ["arm"], "details": ""},
+            "result": {"injured": "yes", "parts": ["arm"]}
+        },
+        {
+            "submitted": {"injured": "yes", "parts": ["arm", "other"], "details": "Ear"}
+        }
+    ],
+    "invalid": [
+        {
+            "submitted": {"injured": "yes", "parts": [], "details": ""},
+            "errors": {"parts": "Required"}
+        },
+        {
+            "submitted": {"injured": "yes", "parts": ["other"], "details": ""},
+            "errors": {"details": "Required"}
+        }
+    ]
+}

@@ -1,0 +1,42 @@
+{
+    "description": "An optional group of fields. Left blank, its required fields do not block the form, unless a rule asks for them.",
+    "schema": {
+        "type": "object",
+        "properties": {
+            "status": {"type": "string", "enum": ["single", "married"]},
+            "partner": {
+                "type": "object",
+                "properties": {
+                    "name": {"type": "string"},
+                    "city": {"type": "string"},
+                    "resident": {"type": "boolean"}
+                },
+                "required": ["name"]
+            }
+        },
+        "required": ["status"],
+        "if": {"properties": {"status": {"const": "married"}}},
+        "then": {"required": ["partner"]}
+    },
+    "default": {},
+    "valid": [
+        {
+            "submitted": {"status": "single", "partner": {"name": "", "city": "", "resident": "false"}},
+            "result": {"status": "single"}
+        },
+        {
+            "submitted": {"status": "married", "partner": {"name": "Kim", "city": "", "resident": "true"}},
+            "result": {"status": "married", "partner": {"name": "Kim", "resident": true}}
+        }
+    ],
+    "invalid": [
+        {
+            "submitted": {"status": "single", "partner": {"name": "", "city": "Berlin", "resident": "false"}},
+            "errors": {"partner.name": "Required"}
+        },
+        {
+            "submitted": {"status": "married", "partner": {"name": "", "city": "", "resident": "false"}},
+            "errors": {"partner": "Required"}
+        }
+    ]
+}

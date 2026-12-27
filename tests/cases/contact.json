@@ -1,0 +1,37 @@
+{
+    "description": "Text fields and their constraints. An optional field left blank is not part of the result.",
+    "schema": {
+        "type": "object",
+        "properties": {
+            "name": {"type": "string", "minLength": 2, "maxLength": 10},
+            "email": {"type": "string", "format": "email"},
+            "postcode": {"type": "string", "pattern": "^[0-9]{5}$"},
+            "country": {"type": "string", "default": "Germany"}
+        },
+        "required": ["name", "email"]
+    },
+    "default": {"country": "Germany"},
+    "valid": [
+        {
+            "submitted": {"name": "Kim", "email": "kim@example.com", "postcode": "12345", "country": "France"}
+        },
+        {
+            "submitted": {"name": "Kim", "email": "kim@example.com", "postcode": "", "country": ""},
+            "result": {"name": "Kim", "email": "kim@example.com"}
+        }
+    ],
+    "invalid": [
+        {
+            "submitted": {"name": "", "email": ""},
+            "errors": {"name": "Required", "email": "Required"}
+        },
+        {
+            "submitted": {"name": "K", "email": "kim", "postcode": "1234"},
+            "errors": {
+                "name": "Shorter than minimum length 2",
+                "email": "Invalid email address",
+                "postcode": "String does not match expected pattern"
+            }
+        }
+    ]
+}

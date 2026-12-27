@@ -1,0 +1,42 @@
+{
+    "description": "Typed fields: strings are submitted, numbers and dates are returned. A default of 0 is displayed.",
+    "schema": {
+        "type": "object",
+        "properties": {
+            "children": {"type": "integer", "minimum": 0, "default": 0},
+            "height": {"type": "number", "exclusiveMinimum": 0, "maximum": 2.5},
+            "birthday": {"type": "string", "format": "date"},
+            "newsletter": {"type": "boolean"}
+        },
+        "required": ["birthday"]
+    },
+    "default": {"children": "0"},
+    "valid": [
+        {
+            "submitted": {"children": "2", "height": "1.75", "birthday": "1990-01-31", "newsletter": "true"},
+            "result": {"children": 2, "height": 1.75, "birthday": "1990-01-31", "newsletter": true}
+        },
+        {
+            "submitted": {"children": "", "height": "", "birthday": "1990-01-31", "newsletter": "false"},
+            "result": {"birthday": "1990-01-31", "newsletter": false}
+        }
+    ],
+    "invalid": [
+        {
+            "submitted": {"children": "-1", "height": "0", "birthday": "31.01.1990"},
+            "errors": {
+                "children": "-1 is less than minimum value 0",
+                "height": "0.0 is less than minimum value 0",
+                "birthday": "Invalid date"
+            }
+        },
+        {
+            "submitted": {"children": "1.5", "height": "3", "birthday": ""},
+            "errors": {
+                "children": "\"1.5\" is not a number",
+                "height": "3.0 is greater than maximum value 2.5",
+                "birthday": "Required"
+            }
+        }
+    ]
+}

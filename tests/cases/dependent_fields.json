@@ -1,0 +1,34 @@
+{
+    "description": "Fields that go together, whatever their value.",
+    "schema": {
+        "type": "object",
+        "properties": {
+            "iban": {"type": "string"},
+            "owner": {"type": "string"},
+            "phone": {"type": "string"},
+            "call_time": {"type": "string", "enum": ["morning", "evening"]}
+        },
+        "dependentRequired": {"iban": ["owner"], "owner": ["iban"]},
+        "dependentSchemas": {"phone": {"required": ["call_time"]}}
+    },
+    "default": {},
+    "valid": [
+        {
+            "submitted": {"iban": "", "owner": "", "phone": "", "call_time": ""},
+            "result": {}
+        },
+        {
+            "submitted": {"iban": "DE00", "owner": "Kim", "phone": "123", "call_time": "morning"}
+        }
+    ],
+    "invalid": [
+        {
+            "submitted": {"iban": "DE00", "owner": "", "phone": "123", "call_time": ""},
+            "errors": {"owner": "Required", "call_time": "Required"}
+        },
+        {
+            "submitted": {"iban": "", "owner": "Kim", "phone": "", "call_time": ""},
+            "errors": {"iban": "Required"}
+        }
+    ]
+}

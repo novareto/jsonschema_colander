@@ -1,0 +1,44 @@
+{
+    "description": "The different ways to offer choices. Values that are not offered are refused.",
+    "schema": {
+        "type": "object",
+        "properties": {
+            "size": {"type": "string", "enum": ["small", "large"]},
+            "country": {
+                "type": "string",
+                "oneOf": [
+                    {"const": "de", "title": "Germany"},
+                    {"const": "fr", "title": "France"}
+                ]
+            },
+            "quantity": {"type": "integer", "enum": [1, 5, 10]},
+            "colors": {
+                "type": "array",
+                "items": {"type": "string", "enum": ["red", "green", "blue"]}
+            }
+        },
+        "required": ["size"]
+    },
+    "default": {},
+    "valid": [
+        {
+            "submitted": {"size": "small", "country": "de", "quantity": "5", "colors": ["red", "blue"]},
+            "result": {"size": "small", "country": "de", "quantity": 5, "colors": ["red", "blue"]}
+        },
+        {
+            "submitted": {"size": "large", "country": "", "quantity": "", "colors": []},
+            "result": {"size": "large", "colors": []}
+        }
+    ],
+    "invalid": [
+        {
+            "submitted": {"size": "medium", "country": "Germany", "quantity": "2", "colors": ["red", "pink"]},
+            "errors": {
+                "size": "\"medium\" is not one of small, large",
+                "country": "\"Germany\" is not one of de, fr",
+                "quantity": "\"2\" is not one of 1, 5, 10",
+                "colors": "\"pink\" is not one of red, green, blue"
+            }
+        }
+    ]
+}
