@@ -20,11 +20,14 @@
 - `$defs` is supported. A `$ref` can have a title, or lead to another `$ref`.
   Recursions are reported.
 - The messages of the rules can be changed with `conditions_class`.
+- The registries of fields can be merged, with `|` and `|=`. The right one
+  wins. `Converter.convert` creates a form with the fields of a registry.
 
 ### Changed
 
 - An optional object left blank no longer blocks the form. A subclass of
   `Object` can refuse it with `can_be_blank = False`.
+- An unknown type raises a `NotImplementedError`, instead of a `KeyError`.
 - An `enum` of numbers is rendered as a select, and an optional select has a
   blank option.
 
@@ -33,6 +36,7 @@
 - `minLength`, `minItems`, `maxLength` and `maxItems` can be used on their own:
   a minimum without a maximum refused any value.
 - A default value of `0` is no longer lost on numbers.
+- The converter was empty until `jsonschema_colander.types` was imported.
 
 ## 0.1 (2024-04-04)
 

@@ -301,7 +301,7 @@ class Array(JSONField):
             self.validators.append(EnumItems([value for value, label in choices]))
         else:
             subtype = items["type"]
-            self.subfield = converter.lookup(subtype).from_json(
+            self.subfield = self.converter.lookup(subtype).from_json(
                 items,
                 name="items",
                 required=False,
@@ -378,7 +378,7 @@ class Object(JSONField, DefinitionsHolder):
                 continue
             definition, nullable = self.resolve(definition)
             if type_ := definition.get("type", None):
-                field = converter.lookup(type_)
+                field = self.converter.lookup(type_)
                 fields[property_name] = field.from_json(
                     definition,
                     name=property_name,

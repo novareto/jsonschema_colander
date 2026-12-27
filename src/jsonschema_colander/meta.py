@@ -3,6 +3,7 @@ import colander
 from functools import cached_property
 from types import MappingProxyType
 import typing as t
+from .converter import Converter, converter as default_converter
 from .variants import unwrap_nullable
 
 try:
@@ -93,6 +94,7 @@ class JSONField(abc.ABC):
     parent: t.Optional['JSONField'] = None
     factory: t.Optional[t.Callable] = None
     config: t.Optional[t.Mapping] = None
+    converter: Converter  # where to find the classes of the children
 
     # The `$ref`s followed to create the child being built.
     # See `resolve`: this is how recursive definitions are detected.
@@ -109,7 +111,8 @@ class JSONField(abc.ABC):
                  description: str = '',
                  config: t.Optional[t.Mapping] = None,
                  parent: t.Optional['JSONField'] = None,
-                 protected: bool = False
+                 protected: bool = False,
+                 converter: t.Optional[Converter] = None
                  ):
         if type not in self.supported:
             raise TypeError(
@@ -143,6 +146,15 @@ class JSONField(abc.ABC):
             self.validators.extend(validators)
         self.attributes = attributes
         self.parent = parent
+
+        # Given to the root by `Converter.convert`, then taken from the parent.
+        # An empty registry is false: we have to compare with None.
+        if converter is None:
+            if parent is not None:
+                converter = parent.converter
+            else:
+                converter = default_converter
+        self.converter = converter
 
     def get_definitions(self, node):
         """Definitions of the closest holder, going up from the given node.
@@ -259,7 +271,8 @@ class JSONField(abc.ABC):
             parent: t.Optional['JSONField'] = None,
             name: t.Optional[str] = None,
             config: t.Optional[dict] = None,
-            required: bool = False
+            required: bool = False,
+            converter: t.Optional[Converter] = None
     ):
         params, _ = unwrap_nullable(params)
         available = set(params.keys())
@@ -282,5 +295,6 @@ class JSONField(abc.ABC):
             config=config,
             label=params.get('title'),
             description=params.get('description'),
-            protected=params.get('readOnly', False)
+            protected=params.get('readOnly', False),
+            converter=converter
         )

@@ -64,3 +64,36 @@ instance:
 ```python
 Object.from_json(json_schema, name="", config={"reference": {"readonly": False}})
 ```
+
+## Your own fields
+
+A converter tells which class handles each type. Register yours in a new one,
+and merge it with the default one:
+
+```python
+import colander
+from jsonschema_colander.converter import Converter, converter
+from jsonschema_colander.types import String
+
+
+mine = Converter()
+
+
+@mine.register("string")
+class MyString(String):
+    """Our strings know one more `format`."""
+
+    validators = {
+        **String.validators,
+        "zipcode": [colander.Regex(r"^[0-9]{5}$", "Invalid zip code")],
+    }
+
+
+schema = (converter | mine).convert(json_schema, name="")()
+```
+
+When both converters have the same type, the right one wins. `|` returns a new
+converter: what is registered later in the default one is not added to it.
+
+`converter |= mine` changes the default converter itself, thus all the forms of
+the application.
