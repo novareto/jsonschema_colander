@@ -20,7 +20,7 @@ classifiers = [
 ]
 description = "Colander schema from jsonschema"
 requires-python = ">=3.11"
-dependencies = ["colander>=1.8", "jsonschema", "unflatten"]
+dependencies = ["colander>=1.8", "jsonschema"]
 license = "MIT"
 readme = "README.md"
 
