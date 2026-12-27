@@ -214,6 +214,11 @@ class JSONField(abc.ABC):
             if ref in above or ref in followed:
                 raise NotImplementedError(f'Recursive reference: {ref}.')
             followed.append(ref)
+            if not ref.startswith('#/'):
+                # Another document, or an `$anchor`.
+                raise NotImplementedError(
+                    f'Unsupported reference: {ref}. '
+                    'It has to lead to the definitions of the schema.')
             if not definitions:
                 raise NotImplementedError('Missing definitions.')
             target = ref.split('/')[-1]
@@ -313,6 +318,9 @@ class JSONField(abc.ABC):
         if illegal := ((available - cls.ignore) - cls.allowed):
             raise NotImplementedError(
                 f'Unsupported attributes: {illegal} for {cls}.')
+        if 'type' not in available:
+            raise NotImplementedError(
+                'The schema has no type: a form needs one.')
         validators, attributes = cls.extract(params, available)
         return cls(
             params['type'],

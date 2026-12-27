@@ -136,3 +136,8 @@ def test_empty_registry():
         Converter({"object": Object, "array": Array}).convert(NESTED, name="")
     with pytest.raises(NotImplementedError, match="Unsupported type: string"):
         Object.from_json(NESTED, name="", converter=Converter())
+
+
+def test_convert_without_a_type():
+    with pytest.raises(NotImplementedError, match="Unsupported type: undefined"):
+        converter.convert({"properties": {}}, name="")

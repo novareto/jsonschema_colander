@@ -199,3 +199,10 @@ def test_items_defined_by_a_boolean():
         Array.from_json({"type": "array", "items": True}, name="names")
     assert str(exc.value) == (
         "'names.items' is defined by a boolean: a form needs a type.")
+
+
+def test_items_without_a_type():
+    with pytest.raises(NotImplementedError) as exc:
+        Array.from_json(
+            {"type": "array", "items": {"title": "Name"}}, name="names")
+    assert str(exc.value) == "Undefined type for the items of names"

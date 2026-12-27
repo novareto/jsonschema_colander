@@ -49,7 +49,7 @@ class Converter(dict[str, 'type[JSONField]']):
         at all the levels. The options are the ones of `JSONField.from_json`.
         """
         schema, _ = unwrap_nullable(schema)
-        return self.lookup(schema['type']).from_json(
+        return self.lookup(schema.get('type', 'undefined')).from_json(
             schema, converter=self, **options)
 
     def __or__(  # type: ignore[override]

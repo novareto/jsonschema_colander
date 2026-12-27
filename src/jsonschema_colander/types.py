@@ -322,8 +322,10 @@ class Array(JSONField):
             self.attributes["choices"] = choices
             self.validators.append(EnumItems([value for value, label in choices]))
         else:
-            subtype = items["type"]
-            self.subfield = self.converter.lookup(subtype).from_json(
+            if "type" not in items:
+                raise NotImplementedError(
+                    f"Undefined type for the items of {self.name}")
+            self.subfield = self.converter.lookup(items["type"]).from_json(
                 items,
                 name="items",
                 required=False,

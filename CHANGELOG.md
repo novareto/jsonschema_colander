@@ -28,7 +28,9 @@
 
 - An optional object left blank no longer blocks the form. A subclass of
   `Object` can refuse it with `can_be_blank = False`.
-- An unknown type raises a `NotImplementedError`, instead of a `KeyError`.
+- An unknown or missing type raises a `NotImplementedError`, instead of a
+  `KeyError`. So does a `$ref` to another document: it could use a definition of
+  the schema that has the same name.
 - An `enum` of numbers is rendered as a select, and an optional select has a
   blank option.
 

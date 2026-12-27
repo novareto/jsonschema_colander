@@ -311,3 +311,19 @@ def test_field_defined_by_a_boolean(definition, boolean):
         }, name="")
     assert str(exc.value) == (
         "'address.city' is defined by a boolean: a form needs a type.")
+
+
+@pytest.mark.parametrize("reference", [
+    "https://example.com/address",  # another document
+    "address.json#/$defs/address",
+    "#address",  # an `$anchor`
+])
+def test_reference_to_something_else(reference):
+    """The definition of the same name must not be used instead."""
+    with pytest.raises(NotImplementedError) as exc:
+        Object.from_json({
+            "type": "object",
+            "properties": {"home": {"$ref": reference}},
+            "$defs": {"address": {"type": "string"}},
+        }, name="")
+    assert str(exc.value).startswith(f"Unsupported reference: {reference}. ")
