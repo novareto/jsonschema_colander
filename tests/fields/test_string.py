@@ -92,6 +92,18 @@ def test_length():
     assert exc.value.asdict() == {'test': 'Longer than maximum length 5'}
 
 
+@pytest.mark.parametrize('limits,valid,invalid', [
+    ({"minLength": 3}, 'administrator', 'ad'),
+    ({"maxLength": 5}, 'ad', 'administrator'),
+])
+def test_single_length(limits, valid, invalid):
+    schema = String.from_json(
+        {"type": "string", **limits}, name='test', required=True)()
+    assert schema.deserialize(valid) == valid
+    with pytest.raises(colander.Invalid):
+        schema.deserialize(invalid)
+
+
 def test_pattern():
     field = String.from_json({
         "type": "string",

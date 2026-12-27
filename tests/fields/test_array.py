@@ -179,3 +179,16 @@ def test_readonly_array_items():
     }, name='', config={"readonly": True})()
     schema = schema.bind(data={"rows": [{"a": "1"}]})
     assert schema.deserialize({"rows": [{}]}) == {"rows": [{"a": None}]}
+
+
+@pytest.mark.parametrize('limits,valid,invalid', [
+    ({"minItems": 2}, ['a', 'b', 'c'], ['a']),
+    ({"maxItems": 2}, ['a'], ['a', 'b', 'c']),
+])
+def test_array_single_length(limits, valid, invalid):
+    schema = Array.from_json({
+        "type": "array", "items": {"type": "string"}, **limits
+    }, name='test', required=True)()
+    assert schema.deserialize(valid) == valid
+    with pytest.raises(colander.Invalid):
+        schema.deserialize(invalid)

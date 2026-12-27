@@ -22,17 +22,28 @@ def is_blank(node, cstruct) -> bool:
     return False
 
 
-def valid_values(node, cstruct) -> dict:
-    """Deserializes the children one by one, leaving out the invalid ones.
+def valid_values(node, cstruct):
+    """Deserializes the fields one by one, leaving out the invalid ones.
+
+    An invalid field does not prevent its siblings from being returned, at any
+    level: the other fields of an object, or the other rows of an array.
     """
-    values = {}
-    for child in node.children:
-        try:
-            values[child.name] = child.deserialize(
-                cstruct.get(child.name, colander.null))
-        except colander.Invalid:
-            continue
-    return values
+    if isinstance(node.typ, colander.Mapping) and hasattr(cstruct, 'get'):
+        values = {}
+        for child in node.children:
+            value = cstruct.get(child.name, colander.null)
+            if isinstance(child.typ, colander.Mapping) \
+                    and is_blank(child, value):
+                continue  # an object left blank is a missing one
+            values[child.name] = valid_values(child, value)
+        return values
+    if isinstance(node.typ, colander.Sequence) \
+            and isinstance(cstruct, (list, tuple)):
+        return [valid_values(node.children[0], item) for item in cstruct]
+    try:
+        return node.deserialize(cstruct)
+    except colander.Invalid:
+        return colander.null
 
 
 class FormMapping(colander.Mapping):

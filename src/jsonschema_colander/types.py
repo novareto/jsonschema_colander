@@ -104,7 +104,7 @@ class String(JSONField):
         if {"minLength", "maxLength"} & available:
             validators.append(
                 colander.Length(
-                    min=params.get("minLength", -1), max=params.get("maxLength", -1)
+                    min=params.get("minLength"), max=params.get("maxLength")
                 )
             )
         if "default" in available:
@@ -248,7 +248,7 @@ class Array(JSONField):
         if {"minItems", "maxItems"} & available:
             validators.append(
                 colander.Length(
-                    min=params.get("minItems", -1), max=params.get("maxItems", -1)
+                    min=params.get("minItems"), max=params.get("maxItems")
                 )
             )
             attributes["min_len"] = params.get("minItems", 0)

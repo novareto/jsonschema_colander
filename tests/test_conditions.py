@@ -215,3 +215,53 @@ Object.from_json({**form, "allOf": [{"required": ["a"]}]}, name="")()
 assert "jsonschema" in sys.modules
 """
     subprocess.run([sys.executable, "-c", script], check=True)
+
+
+def test_invalid_row_does_not_hide_the_other_rows():
+    schema = make_schema(
+        {"rows": {"type": "array", "items": {
+            "type": "object",
+            "properties": {
+                "kind": STRING, "details": STRING, "count": {"type": "integer"}
+            }
+        }}},
+        **{
+            "if": {"properties": {"rows": {"items": {
+                "properties": {"kind": {"const": "other"}}
+            }}}},
+            "then": {"properties": {"rows": {"items": {
+                "required": ["details"]
+            }}}},
+        }
+    )
+    rows = [{"kind": "a", "count": "x"}, {"kind": "other"}]
+    assert get_errors(schema, {"rows": rows}) == {
+        "rows.0.count": '"x" is not a number',
+        "rows.1.details": "Required"}
+
+
+def test_unchecked_box_is_an_answer():
+    """Even when another field is invalid, or everything else is blank."""
+    schema = make_schema(
+        {
+            "agree": {"type": "boolean"}, "reason": STRING,
+            "count": {"type": "integer"}
+        },
+        **{
+            "if": {"properties": {"agree": {"const": False}}},
+            "then": {"required": ["reason"]},
+        }
+    )
+    assert get_errors(schema, {"agree": "false", "count": "x"}) == {
+        "reason": "Required", "count": '"x" is not a number'}
+
+    schema = make_schema(
+        {"agree": {"type": "boolean"}, "reason": STRING, "name": STRING},
+        required=["name"],
+        **{
+            "if": {"properties": {"agree": {"const": False}}},
+            "then": {"required": ["reason"]},
+        }
+    )
+    assert get_errors(schema, {"agree": "false", "name": ""}) == {
+        "reason": "Required", "name": "Required"}

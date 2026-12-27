@@ -16,6 +16,8 @@ History
   - An optional object left blank no longer blocks the form
   - The items of an array are configured with ``<array>.items``, it used to be
     ``items`` for all the arrays
+  - ``minLength``, ``minItems``, ``maxLength`` and ``maxItems`` can be used on
+    their own: a minimum without a maximum refused any value
   - Integers refuse ``1.5``, it used to be truncated
   - An ``enum`` of numbers is rendered as a select, and an optional select has a
     blank option
